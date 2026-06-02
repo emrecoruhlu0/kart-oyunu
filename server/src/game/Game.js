@@ -284,11 +284,44 @@ export class Game {
 
   /**
    * P2: sevenZero efekti — 0 → eller yönde kayar, 7 → playerId ↔ targetId el takası.
-   * Foundation'da boş stub; gövde Plan 2'de doldurulur.
+   * targetId doğrulaması playCard içinde (_validateSevenZero) zaten yapıldı.
    */
-  // eslint-disable-next-line no-unused-vars, class-methods-use-this
   _applySevenZero(playerId, card, targetId, events) {
-    // Plan 2: card.value === 0 → rotateHands; card.value === 7 → swapHands(playerId, targetId).
+    if (card.value === 0) {
+      this._rotateHands();
+      events.push({ type: 'handsRotated' });
+    } else if (card.value === 7) {
+      this._swapHands(playerId, targetId);
+      events.push({ type: 'handSwapped', playerId, targetId });
+    }
+  }
+
+  /**
+   * 0 kuralı: her oyuncu elini oyun yönündeki (`direction`) komşusuna verir.
+   * order[i]'nin eski eli → order[nextIndex(i, direction, 1)]'e geçer.
+   * Tüm Map'i atomik güncelle (önce eski elleri oku, sonra topluca yaz).
+   */
+  _rotateHands() {
+    const n = this.order.length;
+    if (n < 2) return;
+    const old = this.order.map((id) => this.hands.get(id));
+    for (let i = 0; i < n; i++) {
+      const to = nextIndex(i, this.direction, n, 1);
+      this.hands.set(this.order[to], old[i]);
+    }
+    // El sayıları değişti → tüm UNO işaretlerini sıfırla (yanlış ceza önlenir).
+    this.saidUno.clear();
+  }
+
+  /** 7 kuralı: playerId ile targetId ellerini takas eder. */
+  _swapHands(playerId, targetId) {
+    const a = this.hands.get(playerId);
+    const b = this.hands.get(targetId);
+    this.hands.set(playerId, b);
+    this.hands.set(targetId, a);
+    // El sayıları değişti → iki oyuncunun UNO işaretini temizle.
+    this.saidUno.delete(playerId);
+    this.saidUno.delete(targetId);
   }
 
   // ---- P3: bomba kartı (foundation stub — gövde Plan 3'te doldurulur) ----

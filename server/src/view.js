@@ -49,6 +49,8 @@ export function gameView(room, playerId) {
     currentPlayerId: g.currentPlayerId,
     drawPileCount: g.drawPile.length,
     pendingDraw: g.pendingDraw,
+    // P2: 7 oynanınca client'ın el-takası hedef modalını açması için kural durumu.
+    sevenZero: !!g.rules.sevenZero,
     // Blitz geri sayım halkası: client turnTimerMs boyunca yerel animasyon yapar.
     turnDeadline: g.turnDeadline,
     turnTimerMs: room.mode === MODE.BLITZ ? room.modeConfig.turnTimerMs : null,
