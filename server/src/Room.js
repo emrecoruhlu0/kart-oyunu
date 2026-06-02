@@ -136,6 +136,12 @@ export class Room {
     if (this.phase !== PHASE.LOBBY) return { error: 'Oyun zaten başladı.' };
     this.players.set(id, { id, name, socketId, connected: true, avatar: sanitizeAvatar(avatar) });
     this.order.push(id);
+    // Eşli modda yeni oyuncuya geçici dengeli takım ata (start anında kesinleşir).
+    if (this.mode === MODE.TEAM) {
+      let t0 = 0;
+      for (const tid of this.teams.values()) if (tid === 0) t0++;
+      this.teams.set(id, t0 <= (this.teams.size - t0) ? 0 : 1);
+    }
     this.touch();
     return { ok: true };
   }
@@ -143,6 +149,7 @@ export class Room {
   removePlayer(id) {
     this.players.delete(id);
     this.order = this.order.filter((x) => x !== id);
+    this.teams.delete(id); // P4
     if (this.ownerId === id) {
       const next = this.order.find((pid) => this.players.get(pid)?.connected);
       this.ownerId = next ?? this.order[0] ?? null;
@@ -156,8 +163,51 @@ export class Room {
     this.mode = mode;
     // Mod değişince moda özel varsayılan ayarları yükle (owner sonra değiştirebilir).
     this.modeConfig = { ...(MODE_CONFIG_DEFAULTS[mode] || {}) };
+    // Eşli moda geçince katılım sırasına göre geçici dengeli atama yap;
+    // moddan çıkınca takım eşlemesini temizle (UI/oturma düzeni karışmasın).
+    if (mode === MODE.TEAM) this.assignTeams();
+    else this.teams.clear();
     this.touch();
     return { ok: true };
+  }
+
+  /**
+   * P4: lobide oyuncu takımını (0|1) seçer. Owner herkesi, oyuncu kendini değiştirebilir.
+   * @param {string} actorId çağıran oyuncu
+   * @param {string} targetId takımı değişecek oyuncu
+   * @param {number} teamId 0 | 1
+   */
+  setTeam(actorId, targetId, teamId) {
+    if (this.phase !== PHASE.LOBBY) return { error: 'Lobi aşamasında değil.' };
+    if (this.mode !== MODE.TEAM) return { error: 'Eşli modda değil.' };
+    if (actorId !== this.ownerId && actorId !== targetId) return { error: 'Yetkiniz yok.' };
+    if (!this.players.has(targetId)) return { error: 'Oyuncu yok.' };
+    if (teamId !== 0 && teamId !== 1) return { error: 'Geçersiz takım.' };
+    this.teams.set(targetId, teamId);
+    this.touch();
+    return { ok: true };
+  }
+
+  /** P4: order'u sırayla 0,1,0,1... iki takıma böler (dengeli). */
+  assignTeams() {
+    this.teams = new Map(this.order.map((id, i) => [id, i % 2]));
+  }
+
+  /**
+   * P4: takımlara göre çapraz (A-B-A-B) oturma sırası üretir; sıra hep rakibe geçer.
+   * Takım üyelerini ayrı kuyruklara alıp dönüşümlü çıkarır. Dengesizlikte kalanlar sona eklenir.
+   * @returns {string[]}
+   */
+  buildSeatingOrder() {
+    const t0 = this.order.filter((id) => (this.teams.get(id) ?? 0) === 0);
+    const t1 = this.order.filter((id) => (this.teams.get(id) ?? 0) === 1);
+    const out = [];
+    const n = Math.max(t0.length, t1.length);
+    for (let i = 0; i < n; i++) {
+      if (i < t0.length) out.push(t0[i]);
+      if (i < t1.length) out.push(t1[i]);
+    }
+    return out;
   }
 
   /** Owner moda özel ayarı değiştirir (Blitz süresi / Skor hedefi). Sadece lobide. */
@@ -186,6 +236,21 @@ export class Room {
   start() {
     if (this.phase !== PHASE.LOBBY) return { error: 'Zaten başladı.' };
     if (this.order.length < MIN_PLAYERS) return { error: 'En az 2 oyuncu gerekli.' };
+
+    // P4: eşli mod — çift ve ≥4 oyuncu; takımlar dengeli olmalı; çapraz diz.
+    if (this.mode === MODE.TEAM) {
+      if (this.order.length < 4 || this.order.length % 2 !== 0) {
+        return { error: 'Eşli mod için çift sayıda (≥4) oyuncu gerekli.' };
+      }
+      // Eksik atamaları tamamla (UI hiç dokunmadıysa veya yeni katılan kaldıysa).
+      for (const id of this.order) if (!this.teams.has(id)) this.teams.set(id, 0);
+      const half = this.order.length / 2;
+      let t0 = 0;
+      for (const id of this.order) if (this.teams.get(id) === 0) t0++;
+      // Dengesizse (manuel seçim bozuk) otomatik dengeli atamaya geri dön.
+      if (t0 !== half) this.assignTeams();
+      this.order = this.buildSeatingOrder();
+    }
 
     if (this.mode === MODE.CUSTOM) {
       this.phase = PHASE.VOTING;
