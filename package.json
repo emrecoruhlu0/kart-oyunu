@@ -1,0 +1,22 @@
+{
+  "name": "kart-oyunu",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Gerçek zamanlı çok oyunculu UNO-benzeri kart oyunu",
+  "type": "module",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c blue,green \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "npm --workspace server run dev",
+    "dev:client": "npm --workspace client run dev",
+    "build": "npm --workspace client run build",
+    "start": "npm --workspace server run start",
+    "gen:assets": "node scripts/gen-avatars.mjs && node scripts/gen-sounds.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

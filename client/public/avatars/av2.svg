@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <rect width="100" height="100" fill="#2a7ade"/>
+  <circle cx="50" cy="105" r="44" fill="#f4c79a" opacity="0.25"/>
+  <!-- saç -->
+  <path d="M24 50 Q24 22 50 22 Q76 22 76 50 L76 44 Q66 30 50 30 Q34 30 24 44 Z" fill="#1a1a1a"/>
+  <!-- yüz -->
+  <circle cx="50" cy="54" r="26" fill="#f4c79a"/>
+  <!-- gözler -->
+  <circle cx="40" cy="54" r="3.4" fill="#222"/>
+  <circle cx="60" cy="54" r="3.4" fill="#222"/>
+  <!-- ağız -->
+  <path d="M40 66 Q50 74 60 66" stroke="#9b4a3a" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M22 34 Q50 14 78 34 L78 38 L22 38 Z" fill="#1a1a1a"/>
+              <rect x="48" y="34" width="34" height="6" rx="3" fill="#1a1a1a"/>
+</svg>
