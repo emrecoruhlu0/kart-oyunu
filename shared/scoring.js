@@ -8,6 +8,7 @@ export function cardPoints(card) {
   if (!card) return 0;
   if (card.type === CARD_TYPE.NUMBER) return card.value || 0;
   if (card.type === CARD_TYPE.WILD || card.type === CARD_TYPE.WILD4) return 50;
+  if (card.type === CARD_TYPE.BOMB) return 40; // P3: bomba kartı
   return 20; // skip / reverse / draw2
 }
 

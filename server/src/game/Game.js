@@ -295,11 +295,18 @@ export class Game {
 
   /**
    * P3: bomba efekti — oynayan hariç game.order'daki herkes 1 kart çeker.
-   * Foundation'da boş stub; gövde Plan 3'te doldurulur.
+   * pendingDraw modeline uymaz; çekim herkese aynı anda anlık uygulanır.
+   * activeColor değişmez (rulesEngine BOMB'u koruyor) → üstüne renk oynanabilir.
    */
-  // eslint-disable-next-line no-unused-vars, class-methods-use-this
   _applyBomb(playerId, events) {
-    // Plan 3: for (pid of this.order) if (pid !== playerId) draw(this,1) → hands.get(pid).push(...)
+    for (const pid of this.order) {
+      if (pid === playerId) continue; // oynayan hariç
+      const c = draw(this, 1);
+      if (c.length) {
+        this.hands.get(pid).push(...c);
+        events.push({ type: 'drewCards', playerId: pid, count: c.length, forced: true });
+      }
+    }
   }
 
   /** Sırası gelen oyuncu için otomatik hamle (disconnect timeout). */

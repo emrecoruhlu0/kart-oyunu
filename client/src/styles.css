@@ -139,6 +139,11 @@ input {
 .card.wild {
   background: conic-gradient(var(--red), var(--yellow), var(--green), var(--blue), var(--red));
 }
+/* P3: bomba kartı — koyu/tehlike teması, wild gradyanını ezer. */
+.card.bomb {
+  background: radial-gradient(circle at 50% 38%, #3a3f4a, #15171c 70%);
+  border-color: #e0563aaa;
+}
 .card.back { background: #1a2030; color: #667; }
 .card.playable { cursor: pointer; outline: 2px solid #fff8; }
 @media (hover: hover) {
