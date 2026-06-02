@@ -52,6 +52,20 @@ export const RULE_DEFS = [
       { value: 10, label: '10 kart' },
     ],
   },
+  {
+    // P2: efekt Game._applySevenZero içinde uygulanır (foundation'da stub).
+    id: 'sevenZero',
+    label: '7 oynayınca el takası, 0 oynayınca el kaydırma?',
+    type: 'bool',
+    default: false,
+  },
+  {
+    // P3: açıkken deste'ye bomba kartı eklenir (deck.buildDeck), efekt Game._applyBomb.
+    id: 'bombCard',
+    label: 'Bomba kartı destede olsun mu? (herkes +1 çeker)',
+    type: 'bool',
+    default: false,
+  },
 ];
 
 /** Klasik mod için varsayılan kural seti. */
@@ -71,6 +85,15 @@ export const MODE_PRESETS = {
   [MODE.CHAOS]: () => ({ ...defaultRules(), stacking: true, drawToMatch: true, forcePlay: true }),
   [MODE.BLITZ]: () => defaultRules(),
   [MODE.SCORE]: () => defaultRules(),
+  // P1: mevcut kuralların yeni kombinasyonları (motor değişmez).
+  [MODE.MARATHON]: () => ({ ...defaultRules(), startingHand: 10, drawToMatch: true }),
+  [MODE.ROULETTE]: () => ({ ...defaultRules(), stacking: true, drawToMatch: true, forcePlay: true }),
+  [MODE.NOMERCY]: () => ({ ...defaultRules(), stacking: true, drawToMatch: true, forcePlay: true, startingHand: 5, unoPenalty: true }),
+  // P2/P3: özel kart davranışı ilgili motor kodu (Game._applySevenZero / _applyBomb) eklenince etkinleşir.
+  [MODE.SEVENZERO]: () => ({ ...defaultRules(), sevenZero: true }),
+  [MODE.BOMB]: () => ({ ...defaultRules(), bombCard: true }),
+  // P4: takım davranışı ortogonal (Room.teams + oturma düzeni); kurallar normal.
+  [MODE.TEAM]: () => defaultRules(),
 };
 
 /** Bir modun kural setini döndürür (bilinmeyen mod → klasik). */
@@ -82,4 +105,5 @@ export function rulesForMode(mode) {
 export const MODE_CONFIG_DEFAULTS = {
   [MODE.BLITZ]: { turnTimerMs: 10000 },
   [MODE.SCORE]: { winBy: 'target', targetScore: 200, totalRounds: 5 },
+  [MODE.TEAM]: { teamSize: 2 }, // P4: ileride 3v3 için; MVP 2v2.
 };

@@ -21,6 +21,9 @@ export function isPlayable(card, topCard, activeColor, pendingDraw, rules) {
   // Wild kartlar her zaman oynanabilir.
   if (card.color === WILD) return true;
 
+  // P3: Bomba her zaman oynanabilir (ceza bloğunun altında → ceza varken kaçış yok).
+  if (card.type === CARD_TYPE.BOMB) return true;
+
   // Renk eşleşmesi
   if (card.color === activeColor) return true;
 
@@ -61,18 +64,22 @@ export function nextIndex(turnIndex, direction, playerCount, steps = 1) {
  * Oynanan kartın efektini uygular. Sırayı İLERLETMEZ — çağıran taraf
  * dönen `advance` (kaç adım atlanacağı) bilgisine göre sırayı ayarlar.
  *
+ * @param {string} [playerId]  oynayan oyuncu (P2 7-0 / P3 bomba için Game'e taşınır)
+ * @param {string} [targetId]  P2: 7 ile el takası hedefi
  * @returns {{ advance:number, events:Array<{type:string,[k:string]:any}> }}
  *   advance: efekt sonrası kaç oyuncu atlanacağı (1 = normal sıradaki, 2 = bir sonraki atlanır)
  */
-export function applyCardEffect(game, card, chosenColor, rules, playerCount) {
+// eslint-disable-next-line no-unused-vars -- playerId/targetId P2/P3 tarafından kullanılır
+export function applyCardEffect(game, card, chosenColor, rules, playerCount, playerId, targetId) {
   const events = [];
   let advance = 1;
 
-  // Renk güncelle
-  if (card.color === WILD) {
+  // Renk güncelle. P3: BOMB renksiz (WILD) üretilir ama activeColor'ı DEĞİŞTİRMEZ
+  // ki üstüne renk uyumlu kart oynanabilsin.
+  if (card.color === WILD && card.type !== CARD_TYPE.BOMB) {
     game.activeColor = chosenColor;
     events.push({ type: 'colorChanged', color: chosenColor });
-  } else {
+  } else if (card.color !== WILD) {
     game.activeColor = card.color;
   }
 
@@ -98,8 +105,15 @@ export function applyCardEffect(game, card, chosenColor, rules, playerCount) {
       game.pendingDraw += 4;
       break;
 
+    case CARD_TYPE.BOMB:
+      // P3: fiili çekim Game._applyBomb içinde (draw erişimi orada). Burada sadece event.
+      events.push({ type: 'bombPlayed' });
+      break;
+
     default:
-      break; // number / wild: ek efekt yok
+      // number / wild: ek efekt yok.
+      // P2 NOT: rules.sevenZero açıkken 7/0 efekti Game._applySevenZero'da uygulanır.
+      break;
   }
 
   return { advance, events };

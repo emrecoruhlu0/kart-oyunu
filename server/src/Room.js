@@ -109,6 +109,8 @@ export class Room {
     this.players = new Map();
     /** @type {string[]} oturma sırası */
     this.order = [];
+    /** @type {Map<string, number>} P4: eşli mod — playerId → takım (0|1). Boşken takım yok. */
+    this.teams = new Map();
     /** @type {Voting|null} */
     this.voting = null;
     /** @type {Record<string, boolean|number>} */

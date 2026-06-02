@@ -8,8 +8,11 @@ import { COLORS, WILD, CARD_TYPE } from '../../../shared/events.js';
  * @property {number} [value]   number kartları için 0-9
  */
 
-/** Standart 108 kartlık UNO destesi üretir. */
-export function buildDeck() {
+/**
+ * Standart 108 kartlık UNO destesi üretir.
+ * @param {Record<string, boolean|number>} [rules] P3: rules.bombCard açıksa bomba ekler.
+ */
+export function buildDeck(rules = {}) {
   /** @type {Card[]} */
   const deck = [];
   let seq = 0;
@@ -34,6 +37,11 @@ export function buildDeck() {
   for (let i = 0; i < 4; i++) {
     add(WILD, CARD_TYPE.WILD);
     add(WILD, CARD_TYPE.WILD4);
+  }
+
+  // P3: bomba kartı (renksiz; activeColor'ı değiştirmez). Flag kapalıyken hiç eklenmez.
+  if (rules.bombCard) {
+    for (let i = 0; i < 4; i++) add(WILD, CARD_TYPE.BOMB);
   }
 
   return deck;
