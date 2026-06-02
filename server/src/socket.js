@@ -108,6 +108,15 @@ export function registerSocket(io) {
       broadcastRoom(io, room);
     }));
 
+    socket.on(C2S.LOBBY_SET_TEAM, guard(socket, ({ teamId, targetId }) => {
+      const { room, playerId } = ctx(socket);
+      if (!room) return;
+      // targetId verilmezse oyuncu kendi takımını değiştirir.
+      const res = room.setTeam(playerId, targetId || playerId, teamId);
+      if (res.error) return err(socket, res.error);
+      broadcastRoom(io, room);
+    }));
+
     socket.on(C2S.LOBBY_START, guard(socket, () => {
       const { room, playerId } = ctx(socket);
       if (!room || playerId !== room.ownerId) return err(socket, 'Yetkiniz yok.');
@@ -256,9 +265,22 @@ function handleWin(io, room) {
   // Diğer modlar: kalan kart sayısına göre sıralı GAME_OVER (mevcut davranış).
   room.finish();
   const standings = [...room.order]
-    .map((id) => ({ id, name: room.players.get(id).name, handCount: room.game.handCount(id) }))
+    .map((id) => ({
+      id, name: room.players.get(id).name, handCount: room.game.handCount(id),
+      team: room.teams?.get(id) ?? null, // P4
+    }))
     .sort((a, b) => a.handCount - b.handCount);
-  io.to(room.code).emit(S2C.GAME_OVER, { winnerId, winnerName, standings });
+
+  // P4: eşli modda bitiren oyuncunun TAKIMI kazanır; takım üyelerini de gönder.
+  let teamPayload = {};
+  if (room.mode === MODE.TEAM) {
+    const winningTeam = room.teams.get(winnerId) ?? null;
+    const teamMembers = room.order
+      .filter((id) => room.teams.get(id) === winningTeam)
+      .map((id) => ({ id, name: room.players.get(id).name }));
+    teamPayload = { winningTeam, teamMembers };
+  }
+  io.to(room.code).emit(S2C.GAME_OVER, { winnerId, winnerName, standings, ...teamPayload });
   broadcastRoom(io, room);
   broadcastGame(io, room);
 }

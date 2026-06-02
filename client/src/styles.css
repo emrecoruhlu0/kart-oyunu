@@ -351,3 +351,22 @@ input {
   .turn-ring { width: 60px; height: 60px; inset: -6px; }
   .table-center { gap: 12px; }
 }
+
+/* P4: Eşli (2v2) mod — takım renkleri (0 = mavi, 1 = kırmızı). */
+:root { --team0: #3d7bff; --team1: #ff5a6e; }
+b.team-0, .team-col.team-0 h4 { color: var(--team0); }
+b.team-1, .team-col.team-1 h4 { color: var(--team1); }
+.seat.team-0 .avatar { box-shadow: 0 0 0 3px var(--team0); }
+.seat.team-1 .avatar { box-shadow: 0 0 0 3px var(--team1); }
+/* Aktif oyuncunun glow'u takım rengini ezmesin: takım + aktif birleşik halka. */
+.seat.team-0.active .avatar { box-shadow: 0 0 0 3px var(--team0), 0 0 16px 2px var(--team0); }
+.seat.team-1.active .avatar { box-shadow: 0 0 0 3px var(--team1), 0 0 16px 2px var(--team1); }
+
+.team-lineup { display: flex; gap: 12px; margin: 10px 0; flex-wrap: wrap; }
+.team-col { flex: 1; min-width: 130px; background: var(--panel); border: 1px solid #333c50; border-radius: 10px; padding: 8px 10px; }
+.team-col h4 { margin: 0 0 6px; font-size: 14px; }
+.team-col ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.team-col li { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; }
+.team-col li.me { font-weight: 700; }
+.btn.tiny { min-height: 26px; padding: 2px 8px; font-size: 13px; }
+.team-warn { color: #f0b35b; font-size: 12px; flex-basis: 100%; margin: 0; }

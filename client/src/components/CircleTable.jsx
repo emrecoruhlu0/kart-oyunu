@@ -35,7 +35,9 @@ export default function CircleTable({
         return (
           <div
             key={p.id}
-            className={`seat ${active ? 'active' : ''} ${p.connected === false ? 'offline' : ''}`}
+            className={`seat ${active ? 'active' : ''} ${p.connected === false ? 'offline' : ''}${
+              p.team === 0 || p.team === 1 ? ` team-${p.team}` : ''
+            }`}
             style={{ left: `${x}%`, top: `${y}%` }}
           >
             <div className="seat-avatar-wrap">

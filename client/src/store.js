@@ -123,7 +123,8 @@ export function useGameStore() {
     },
     setMode(mode) { socket.emit('lobby:setMode', { mode }); },
     setConfig(patch) { socket.emit('lobby:setConfig', { patch }); },
-    setTeam(teamId) { socket.emit('lobby:setTeam', { teamId }); }, // P4: eşli mod takım seçimi
+    // P4: eşli mod takım seçimi. targetId verilmezse oyuncu kendi takımını değiştirir (owner herkesi).
+    setTeam(teamId, targetId) { socket.emit('lobby:setTeam', { teamId, targetId }); },
     startGame() { socket.emit('lobby:start'); },
     castVote(ruleId, value) { socket.emit('vote:cast', { ruleId, value }); },
     // P2: targetId — 7 ile el takası hedefi (sevenZero açıkken); diğerlerinde undefined.

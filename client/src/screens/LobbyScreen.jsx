@@ -88,6 +88,8 @@ export default function LobbyScreen({ state, actions }) {
             </div>
           )}
 
+          {room.mode === MODE.TEAM && <TeamLineup room={room} actions={actions} meId={playerId} isOwner />}
+
           {room.mode === MODE.SCORE && (
             <div className="mode-config">
               <span className="field-label">Kazanma koşulu</span>
@@ -136,12 +138,60 @@ export default function LobbyScreen({ state, actions }) {
           </button>
         </>
       ) : (
-        <p className="waiting">
-          Mod: <b>{MODE_LABELS[room.mode] || 'Klasik'}</b> — sahibin başlatması bekleniyor…
-        </p>
+        <>
+          <p className="waiting">
+            Mod: <b>{MODE_LABELS[room.mode] || 'Klasik'}</b> — sahibin başlatması bekleniyor…
+          </p>
+          {room.mode === MODE.TEAM && <TeamLineup room={room} actions={actions} meId={playerId} />}
+        </>
       )}
 
       <button className="btn ghost" onClick={() => actions.leave()}>Odadan Ayrıl</button>
+    </div>
+  );
+}
+
+const TEAM_NAMES = ['Takım Mavi', 'Takım Kırmızı'];
+
+/**
+ * Eşli modda iki takımın dizilimini gösterir. Owner herkesin, oyuncu kendi takımını
+ * değiştirebilir (karşı takıma at). Dağılım eşit değilse uyarı verir.
+ */
+function TeamLineup({ room, actions, meId, isOwner }) {
+  const members = (t) => room.players.filter((p) => (p.team ?? 0) === t);
+  const t0 = members(0);
+  const t1 = members(1);
+  const balanced = t0.length === t1.length && room.players.length % 2 === 0 && room.players.length >= 4;
+
+  return (
+    <div className="team-lineup">
+      {[0, 1].map((t) => (
+        <div key={t} className={`team-col team-${t}`}>
+          <h4>{TEAM_NAMES[t]} ({members(t).length})</h4>
+          <ul>
+            {members(t).map((p) => {
+              const canMove = isOwner || p.id === meId;
+              return (
+                <li key={p.id} className={p.id === meId ? 'me' : ''}>
+                  <span>{p.name}{p.id === meId && ' (sen)'}</span>
+                  {canMove && (
+                    <button
+                      className="btn tiny"
+                      title="Karşı takıma geç"
+                      onClick={() => actions.setTeam(t === 0 ? 1 : 0, p.id)}
+                    >
+                      ⇄
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+      {!balanced && (
+        <p className="team-warn">⚠️ Takımlar eşit ve çift (≥4) olmalı.</p>
+      )}
     </div>
   );
 }
