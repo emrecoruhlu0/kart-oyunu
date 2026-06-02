@@ -5,6 +5,7 @@ import Card from '../components/Card.jsx';
 import Hand from '../components/Hand.jsx';
 import CircleTable from '../components/CircleTable.jsx';
 import ColorPicker from '../components/ColorPicker.jsx';
+import TargetPicker from '../components/TargetPicker.jsx';
 
 const TR_COLOR = { red: 'Kırmızı', green: 'Yeşil', blue: 'Mavi', yellow: 'Sarı', wild: '—' };
 const EMOTES = ['👍', '😂', '😮', '😡', '🎉', '😢'];
@@ -27,6 +28,7 @@ function canPlayHint(card, top, activeColor, pendingDraw, stacking) {
 export default function GameScreen({ state, actions }) {
   const { game, room, playerId } = state;
   const [pending, setPending] = useState(null); // renk seçimi bekleyen wild kart
+  const [swapPending, setSwapPending] = useState(null); // P2: hedef seçimi bekleyen 7 kartı
   const [emotes, setEmotes] = useState({});      // playerId → emote (geçici balon)
   const emoteTimers = useRef({});
 
@@ -55,12 +57,20 @@ export default function GameScreen({ state, actions }) {
 
   const onPlay = (card) => {
     if (card.color === WILD) setPending(card);
-    else actions.playCard(card.id);
+    // P2: 7-0 açıkken 7 oynanırsa önce el-takası hedefi seçtir.
+    else if (game.sevenZero && card.type === CARD_TYPE.NUMBER && card.value === 7) {
+      setSwapPending(card);
+    } else actions.playCard(card.id);
   };
 
   const onPickColor = (color) => {
     actions.playCard(pending.id, color);
     setPending(null);
+  };
+
+  const onPickTarget = (targetId) => {
+    actions.playCard(swapPending.id, undefined, targetId);
+    setSwapPending(null);
   };
 
   const me = game.players.find((p) => p.id === playerId);
@@ -142,6 +152,15 @@ export default function GameScreen({ state, actions }) {
 
       {pending && (
         <ColorPicker onPick={onPickColor} onCancel={() => setPending(null)} />
+      )}
+
+      {swapPending && (
+        <TargetPicker
+          players={game.players}
+          meId={playerId}
+          onPick={onPickTarget}
+          onCancel={() => setSwapPending(null)}
+        />
       )}
     </div>
   );
