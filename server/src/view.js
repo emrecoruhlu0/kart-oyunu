@@ -18,9 +18,14 @@ export function roomView(room) {
           .map((id) => ({ id, name: room.players.get(id)?.name, score: room.scores.get(id) || 0 }))
           .sort((a, b) => b.score - a.score)
       : [],
+    // P4: eşli modda takım eşlemesi (boşken []). teams: [[playerId, teamId], ...].
+    teams: room.teams && room.teams.size ? [...room.teams] : [],
     players: room.order.map((id) => {
       const p = room.players.get(id);
-      return { id, name: p.name, connected: p.connected, avatar: p.avatar };
+      return {
+        id, name: p.name, connected: p.connected, avatar: p.avatar,
+        team: room.teams?.get(id) ?? null, // P4
+      };
     }),
   };
 }
@@ -51,6 +56,7 @@ export function gameView(room, playerId) {
       id: playerId,
       hand: g.hands.get(playerId) || [],
       saidUno: g.saidUno.has(playerId),
+      team: room.teams?.get(playerId) ?? null, // P4
     },
     players: room.order.map((id) => {
       const p = room.players.get(id);
@@ -61,6 +67,7 @@ export function gameView(room, playerId) {
         handCount: g.handCount(id),
         saidUno: g.saidUno.has(id),
         connected: p.connected,
+        team: room.teams?.get(id) ?? null, // P4
       };
     }),
   };

@@ -21,7 +21,8 @@ export class Game {
     this.order = [...order];
     this.rules = rules;
     /** @type {import('./deck.js').Card[]} */
-    this.drawPile = shuffle(buildDeck());
+    // P3: bombCard açıksa buildDeck deste'ye bomba ekler.
+    this.drawPile = shuffle(buildDeck(this.rules));
     /** @type {import('./deck.js').Card[]} */
     this.discardPile = [];
     /** @type {Map<string, import('./deck.js').Card[]>} */
@@ -83,8 +84,9 @@ export class Game {
    * @param {string} playerId
    * @param {string} cardId
    * @param {string} [chosenColor] wild için zorunlu
+   * @param {string} [targetId]    P2: 7 ile el takası hedefi (sevenZero açıkken)
    */
-  playCard(playerId, cardId, chosenColor) {
+  playCard(playerId, cardId, chosenColor, targetId) {
     if (this.winnerId) return { error: 'Oyun bitti.' };
     if (playerId !== this.currentPlayerId) return { error: 'Sıra sizde değil.' };
 
@@ -96,9 +98,12 @@ export class Game {
     if (!isPlayable(card, this.topCard, this.activeColor, this.pendingDraw, this.rules)) {
       return { error: 'Bu kart oynanamaz.' };
     }
-    if (card.color === WILD && !chosenColor) {
+    if (card.color === WILD && card.type !== CARD_TYPE.BOMB && !chosenColor) {
       return { error: 'Renk seçmelisiniz.' };
     }
+    // P2-HOOK (kart elden çıkmadan ÖNCE doğrula): 7 oynanıyorsa geçerli takas hedefi gerekir.
+    const swapErr = this._validateSevenZero(playerId, card, targetId);
+    if (swapErr) return { error: swapErr };
 
     // Kartı elden çıkar
     hand.splice(idx, 1);
@@ -124,9 +129,16 @@ export class Game {
     }
 
     const { advance, events: fxEvents } = applyCardEffect(
-      this, card, chosenColor, this.rules, this.order.length,
+      this, card, chosenColor, this.rules, this.order.length, playerId, targetId,
     );
     events.push(...fxEvents);
+
+    // P3-HOOK: bomba → oynayan hariç herkes +1 çeker.
+    if (card.type === CARD_TYPE.BOMB) this._applyBomb(playerId, events);
+    // P2-HOOK: sevenZero açıkken number 7 → el takası, 0 → el kaydırma.
+    if (this.rules.sevenZero && card.type === CARD_TYPE.NUMBER) {
+      this._applySevenZero(playerId, card, targetId, events);
+    }
     // Birikmiş ceza miktarını cardPlayed'e yaz: client'ta kalabalık tepkisi şiddeti
     // birikme arttıkça yükselir (+2 üstüne +4 vb.).
     playedEvent.pendingDraw = this.pendingDraw;
@@ -253,6 +265,43 @@ export class Game {
     return total;
   }
 
+  // ---- P2: 7-0 kuralı (foundation stub — gövde Plan 2'de doldurulur) ----
+
+  /**
+   * 7 oynanırken takas hedefini doğrular. Geçersizse hata mesajı (string),
+   * sorun yoksa null döner. sevenZero kapalı veya kart 7 değilse her zaman null.
+   * @returns {string|null}
+   */
+  _validateSevenZero(playerId, card, targetId) {
+    if (!this.rules.sevenZero) return null;
+    if (card.type !== CARD_TYPE.NUMBER || card.value !== 7) return null;
+    // P2: hedef oyuncu zorunlu, kendisi olamaz, oyunda olmalı.
+    if (!targetId || targetId === playerId || !this.order.includes(targetId)) {
+      return 'Takas için geçerli bir hedef oyuncu seçin.';
+    }
+    return null;
+  }
+
+  /**
+   * P2: sevenZero efekti — 0 → eller yönde kayar, 7 → playerId ↔ targetId el takası.
+   * Foundation'da boş stub; gövde Plan 2'de doldurulur.
+   */
+  // eslint-disable-next-line no-unused-vars, class-methods-use-this
+  _applySevenZero(playerId, card, targetId, events) {
+    // Plan 2: card.value === 0 → rotateHands; card.value === 7 → swapHands(playerId, targetId).
+  }
+
+  // ---- P3: bomba kartı (foundation stub — gövde Plan 3'te doldurulur) ----
+
+  /**
+   * P3: bomba efekti — oynayan hariç game.order'daki herkes 1 kart çeker.
+   * Foundation'da boş stub; gövde Plan 3'te doldurulur.
+   */
+  // eslint-disable-next-line no-unused-vars, class-methods-use-this
+  _applyBomb(playerId, events) {
+    // Plan 3: for (pid of this.order) if (pid !== playerId) draw(this,1) → hands.get(pid).push(...)
+  }
+
   /** Sırası gelen oyuncu için otomatik hamle (disconnect timeout). */
   autoPlay(playerId) {
     // En basit güvenli hamle: çek, sonra mümkünse pas.
@@ -263,7 +312,14 @@ export class Game {
       const hand = this.hands.get(playerId);
       const last = hand[hand.length - 1];
       const color = last.color === WILD ? 'red' : undefined;
-      return this.playCard(playerId, last.id, color);
+      // P2: sevenZero açıkken 7 oynanırsa takas hedefi zorunlu → otomatik olarak
+      // sıradaki oyuncuyu seç (bot mantığı; sevenZero kapalıyken undefined kalır).
+      let targetId;
+      if (this.rules.sevenZero && last.type === CARD_TYPE.NUMBER && last.value === 7) {
+        const ti = nextIndex(this.turnIndex, this.direction, this.order.length, 1);
+        targetId = this.order[ti];
+      }
+      return this.playCard(playerId, last.id, color, targetId);
     }
     return d;
   }

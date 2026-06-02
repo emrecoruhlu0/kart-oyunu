@@ -8,6 +8,12 @@ const MODE_LABELS = {
   [MODE.CHAOS]: 'Kaos',
   [MODE.BLITZ]: 'Blitz (süreli)',
   [MODE.SCORE]: 'Skor / Turnuva',
+  [MODE.MARATHON]: 'Maraton',
+  [MODE.ROULETTE]: 'Rulet',
+  [MODE.NOMERCY]: 'No Mercy',
+  [MODE.SEVENZERO]: '7-0 Kuralı',
+  [MODE.BOMB]: 'Bomba',
+  [MODE.TEAM]: 'Eşli (2v2)',
 };
 
 const MODE_DESC = {
@@ -17,9 +23,20 @@ const MODE_DESC = {
   [MODE.CHAOS]: 'Her şey serbest: stacking + çekerek eşleştir + zorunlu oynama.',
   [MODE.BLITZ]: 'Her sıra için süre var; süre dolunca otomatik çek + pas.',
   [MODE.SCORE]: 'Çok ellik turnuva; kalan kartlar puana çevrilir.',
+  [MODE.MARATHON]: '10 kart + oynanabilir gelene kadar çek — uzun, stratejik el.',
+  [MODE.ROULETTE]: 'Stacking + çekerek eşleştir + zorunlu oynama — ceza birikir.',
+  [MODE.NOMERCY]: 'En agresif kombinasyon: 5 kart, stacking, zorunlu oynama, UNO cezası.',
+  [MODE.SEVENZERO]: '7 oynayınca el takası, 0 oynayınca eller kayar.',
+  [MODE.BOMB]: 'Destede bomba kartı var: oynanınca herkes +1 çeker.',
+  [MODE.TEAM]: 'Takımlı 2v2: bir oyuncu bitirince takımı kazanır.',
 };
 
-const MODE_ORDER = [MODE.CLASSIC, MODE.QUICK, MODE.CHAOS, MODE.BLITZ, MODE.SCORE, MODE.CUSTOM];
+const MODE_ORDER = [
+  MODE.CLASSIC, MODE.QUICK, MODE.CHAOS,
+  MODE.MARATHON, MODE.ROULETTE, MODE.NOMERCY,
+  MODE.SEVENZERO, MODE.BOMB,
+  MODE.BLITZ, MODE.SCORE, MODE.TEAM, MODE.CUSTOM,
+];
 
 export default function LobbyScreen({ state, actions }) {
   const { room, playerId } = state;

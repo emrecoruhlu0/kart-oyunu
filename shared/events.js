@@ -17,6 +17,7 @@ export const C2S = {
   GAME_NEXT_ROUND: 'game:nextRound', // Skor modu: sonraki el (owner-only)
   GAME_EMOTE: 'game:emote',          // hızlı reaksiyon
   GAME_RESTART: 'game:restart',
+  LOBBY_SET_TEAM: 'lobby:setTeam',   // Eşli mod: oyuncu takımını seçer (owner-only)
 };
 
 export const S2C = {
@@ -47,6 +48,12 @@ export const MODE = {
   CHAOS: 'chaos',
   BLITZ: 'blitz',
   SCORE: 'score',
+  MARATHON: 'marathon',   // P1: 10 kart + drawToMatch
+  ROULETTE: 'roulette',   // P1: stacking + drawToMatch + forcePlay
+  NOMERCY: 'nomercy',     // P1: en agresif kombinasyon
+  SEVENZERO: 'sevenzero', // P2: 7=el takası, 0=el kaydırma
+  BOMB: 'bomb',           // P3: bomba kartı destede
+  TEAM: 'team',           // P4: eşli/takımlı (2v2)
 };
 
 // Kart renkleri ve tipleri
@@ -60,6 +67,7 @@ export const CARD_TYPE = {
   DRAW2: 'draw2',
   WILD: 'wild',
   WILD4: 'wild4',
+  BOMB: 'bomb', // P3: oynayan hariç herkes +1 çeker (rules.bombCard açıkken destede)
 };
 
 // game:event tipleri (toast/animasyon için)
@@ -72,4 +80,7 @@ export const GAME_EVENT = {
   UNO_CALLED: 'unoCalled',
   UNO_PENALTY: 'unoPenalty',
   EMOTE: 'emote',
+  HAND_SWAPPED: 'handSwapped',   // P2: 7 ile el takası
+  HANDS_ROTATED: 'handsRotated', // P2: 0 ile eller kaydı
+  BOMB_PLAYED: 'bombPlayed',     // P3: bomba patladı
 };

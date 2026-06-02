@@ -123,9 +123,11 @@ export function useGameStore() {
     },
     setMode(mode) { socket.emit('lobby:setMode', { mode }); },
     setConfig(patch) { socket.emit('lobby:setConfig', { patch }); },
+    setTeam(teamId) { socket.emit('lobby:setTeam', { teamId }); }, // P4: eşli mod takım seçimi
     startGame() { socket.emit('lobby:start'); },
     castVote(ruleId, value) { socket.emit('vote:cast', { ruleId, value }); },
-    playCard(cardId, chosenColor) { socket.emit('game:playCard', { cardId, chosenColor }); },
+    // P2: targetId — 7 ile el takası hedefi (sevenZero açıkken); diğerlerinde undefined.
+    playCard(cardId, chosenColor, targetId) { socket.emit('game:playCard', { cardId, chosenColor, targetId }); },
     drawCard() { socket.emit('game:drawCard'); },
     passTurn() { socket.emit('game:passTurn'); },
     callUno() { socket.emit('game:callUno'); },
@@ -164,6 +166,9 @@ function describeEvent(e, state) {
       return e.forced ? `${who} ${e.count} kart çekti (ceza)` : `${who} kart çekti`;
     case 'unoCalled': return `${who}: UNO!`;
     case 'unoPenalty': return `${who} UNO demedi → +${e.count}`;
+    case 'handSwapped': return 'Eller takas edildi';   // P2
+    case 'handsRotated': return 'Eller kaydırıldı';     // P2
+    case 'bombPlayed': return '💣 Bomba! Herkes +1 çekti'; // P3
     default: return null; // emote toast üretmez; balon CircleTable'da gösterilir
   }
 }
