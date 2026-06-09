@@ -5,12 +5,12 @@ import Avatar from './Avatar.jsx';
  * Kendisi hariç oyundaki diğer oyuncuları (kart sayılarıyla) listeler.
  * @param {{ players:Array, meId:string, onPick:(id:string)=>void, onCancel:()=>void }} props
  */
-export default function TargetPicker({ players, meId, onPick, onCancel }) {
+export default function TargetPicker({ players, meId, onPick, onCancel, title = 'El takası: kiminle?' }) {
   const others = players.filter((p) => p.id !== meId);
   return (
     <div className="modal-overlay" onClick={onCancel}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h3>El takası: kiminle?</h3>
+        <h3>{title}</h3>
         <div className="target-grid">
           {others.map((p) => (
             <button key={p.id} className="target-btn" onClick={() => onPick(p.id)}>

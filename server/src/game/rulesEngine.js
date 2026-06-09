@@ -1,59 +1,6 @@
 import { CARD_TYPE, WILD } from '../../../shared/events.js';
 
-/**
- * Bir kartın şu anki üst karta / aktif renge oynanıp oynanamayacağını kontrol eder.
- * @param {import('./deck.js').Card} card
- * @param {import('./deck.js').Card} topCard
- * @param {string} activeColor   aktif renk (wild sonrası seçilen olabilir)
- * @param {number} pendingDraw   birikmiş +2/+4 (stacking)
- * @param {Record<string, boolean|number>} rules
- * @returns {boolean}
- */
-export function isPlayable(card, topCard, activeColor, pendingDraw, rules) {
-  // Birikmiş ceza varsa (stacking açık): sadece aynı tip ceza kartı konabilir.
-  if (pendingDraw > 0) {
-    if (!rules.stacking) return false;
-    if (card.type === CARD_TYPE.WILD4) return true;
-    if (card.type === CARD_TYPE.DRAW2) return true;
-    return false;
-  }
-
-  // Wild kartlar her zaman oynanabilir.
-  if (card.color === WILD) return true;
-
-  // P3: Bomba her zaman oynanabilir (ceza bloğunun altında → ceza varken kaçış yok).
-  if (card.type === CARD_TYPE.BOMB) return true;
-
-  // Renk eşleşmesi
-  if (card.color === activeColor) return true;
-
-  // Sayı eşleşmesi
-  if (
-    card.type === CARD_TYPE.NUMBER &&
-    topCard.type === CARD_TYPE.NUMBER &&
-    card.value === topCard.value
-  ) {
-    return true;
-  }
-
-  // Aksiyon tipi eşleşmesi (skip-skip, reverse-reverse, draw2-draw2)
-  if (
-    card.type !== CARD_TYPE.NUMBER &&
-    card.type === topCard.type
-  ) {
-    return true;
-  }
-
-  return false;
-}
-
-/**
- * Elde oynanabilir herhangi bir kart var mı?
- * @returns {boolean}
- */
-export function hasPlayable(hand, topCard, activeColor, pendingDraw, rules) {
-  return hand.some((c) => isPlayable(c, topCard, activeColor, pendingDraw, rules));
-}
+export { isPlayable, hasPlayable } from '../../../shared/playable.js';
 
 /** Sırayı yön ve oyuncu sayısına göre `steps` ilerletir, yeni turnIndex döner. */
 export function nextIndex(turnIndex, direction, playerCount, steps = 1) {
@@ -74,9 +21,10 @@ export function applyCardEffect(game, card, chosenColor, rules, playerCount, pla
   const events = [];
   let advance = 1;
 
-  // Renk güncelle. P3: BOMB renksiz (WILD) üretilir ama activeColor'ı DEĞİŞTİRMEZ
-  // ki üstüne renk uyumlu kart oynanabilsin.
-  if (card.color === WILD && card.type !== CARD_TYPE.BOMB) {
+  // Renk güncelle. P3/P5: BOMB ve yeni özel kartlar renksiz (WILD) üretilir ama
+  // activeColor'ı DEĞİŞTİRMEZ ki üstüne renk uyumlu kart oynanabilsin.
+  // (Yalnız gerçek WILD/WILD4 renk seçtirir.)
+  if (card.color === WILD && (card.type === CARD_TYPE.WILD || card.type === CARD_TYPE.WILD4)) {
     game.activeColor = chosenColor;
     events.push({ type: 'colorChanged', color: chosenColor });
   } else if (card.color !== WILD) {
@@ -108,6 +56,28 @@ export function applyCardEffect(game, card, chosenColor, rules, playerCount, pla
     case CARD_TYPE.BOMB:
       // P3: fiili çekim Game._applyBomb içinde (draw erişimi orada). Burada sadece event.
       events.push({ type: 'bombPlayed' });
+      break;
+
+    case CARD_TYPE.SKIPALL:
+      // P5: oynayan hariç herkes atlanır → tur, oynayanın hemen sonraki sırasına döner.
+      // n oyuncuda advance = n (tam tur) ile sıra tekrar oynayanda olur (atlanma efekti).
+      advance = playerCount;
+      events.push({ type: 'skipAll' });
+      break;
+
+    case CARD_TYPE.DOUBLE:
+      // P5: ekstra oynama hakkı → sıra ilerlemez, aynı oyuncu bir kart daha oynar.
+      advance = 0;
+      events.push({ type: 'doublePlay', playerId });
+      break;
+
+    case CARD_TYPE.SHIELD:
+      // P5: kalkanın koruma kurulumu Game.playCard içinde (durum erişimi orada). Event burada.
+      events.push({ type: 'shieldPlayed', playerId });
+      break;
+
+    case CARD_TYPE.GIFT:
+      // P5: kart aktarımı Game._applyGift içinde (el erişimi orada). Event burada.
       break;
 
     default:

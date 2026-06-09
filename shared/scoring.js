@@ -9,6 +9,11 @@ export function cardPoints(card) {
   if (card.type === CARD_TYPE.NUMBER) return card.value || 0;
   if (card.type === CARD_TYPE.WILD || card.type === CARD_TYPE.WILD4) return 50;
   if (card.type === CARD_TYPE.BOMB) return 40; // P3: bomba kartı
+  // P5: yeni özel kartlar.
+  if (card.type === CARD_TYPE.SHIELD) return 30;
+  if (card.type === CARD_TYPE.GIFT) return 30;
+  if (card.type === CARD_TYPE.SKIPALL) return 40;
+  if (card.type === CARD_TYPE.DOUBLE) return 40;
   return 20; // skip / reverse / draw2
 }
 

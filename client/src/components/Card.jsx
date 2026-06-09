@@ -7,21 +7,35 @@ const SYMBOL = {
   [CARD_TYPE.WILD]: '★',
   [CARD_TYPE.WILD4]: '+4',
   [CARD_TYPE.BOMB]: '💣',
+  // P5: yeni özel kartlar
+  [CARD_TYPE.SHIELD]: '🛡️',
+  [CARD_TYPE.GIFT]: '🎁',
+  [CARD_TYPE.SKIPALL]: '🎯',
+  [CARD_TYPE.DOUBLE]: '🌀',
+};
+
+// P5: özel kartlara renkli arka plan sınıfı (bomba ile aynı kalıp).
+const SPECIAL_CLASS = {
+  [CARD_TYPE.BOMB]: 'bomb',
+  [CARD_TYPE.SHIELD]: 'shield',
+  [CARD_TYPE.GIFT]: 'gift',
+  [CARD_TYPE.SKIPALL]: 'skipall',
+  [CARD_TYPE.DOUBLE]: 'double',
 };
 
 /** Tek bir kartı render eder. faceDown=true ise arka yüz. */
-export default function Card({ card, onClick, disabled, faceDown, small }) {
+export default function Card({ card, onClick, disabled, faceDown, small, className = '' }) {
   if (faceDown) {
-    return <div className={`card back ${small ? 'small' : ''}`}>🃏</div>;
+    return <div className={`card back ${small ? 'small' : ''} ${className}`}>🃏</div>;
   }
   const label = card.type === CARD_TYPE.NUMBER ? card.value : (SYMBOL[card.type] || '?');
   const colorClass = card.color === 'wild' ? 'wild' : card.color;
-  const bombClass = card.type === CARD_TYPE.BOMB ? 'bomb' : '';
+  const specialClass = SPECIAL_CLASS[card.type] || '';
 
   return (
     <button
       type="button"
-      className={`card ${colorClass} ${bombClass} ${small ? 'small' : ''} ${disabled ? 'disabled' : 'playable'}`}
+      className={`card ${colorClass} ${specialClass} ${small ? 'small' : ''} ${disabled ? 'disabled' : 'playable'} ${className}`}
       onClick={onClick}
       disabled={disabled}
     >

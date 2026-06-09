@@ -127,11 +127,15 @@ export function useGameStore() {
     setTeam(teamId, targetId) { socket.emit('lobby:setTeam', { teamId, targetId }); },
     startGame() { socket.emit('lobby:start'); },
     castVote(ruleId, value) { socket.emit('vote:cast', { ruleId, value }); },
-    // P2: targetId — 7 ile el takası hedefi (sevenZero açıkken); diğerlerinde undefined.
-    playCard(cardId, chosenColor, targetId) { socket.emit('game:playCard', { cardId, chosenColor, targetId }); },
+    // P2: targetId — 7 ile el takası hedefi / P5 hediye-nişancı hedefi.
+    // P5: giftCardId — hediye kartıyla verilecek elindeki kartın id'si.
+    playCard(cardId, chosenColor, targetId, giftCardId) {
+      socket.emit('game:playCard', { cardId, chosenColor, targetId, giftCardId });
+    },
     drawCard() { socket.emit('game:drawCard'); },
     passTurn() { socket.emit('game:passTurn'); },
     callUno() { socket.emit('game:callUno'); },
+    catchUno(targetId) { socket.emit('game:catchUno', { targetId }); },
     sendEmote(emote) { socket.emit('game:emote', { emote }); },
     nextRound() { socket.emit('game:nextRound'); dispatch({ type: 'roundOver', payload: null }); },
     restart() { socket.emit('game:restart'); dispatch({ type: 'gameOver', payload: null }); },
@@ -167,10 +171,20 @@ function describeEvent(e, state) {
       return e.forced ? `${who} ${e.count} kart çekti (ceza)` : `${who} kart çekti`;
     case 'unoCalled': return `${who}: UNO!`;
     case 'unoPenalty': return `${who} UNO demedi → +${e.count}`;
-    case 'handSwapped': return 'Eller takas edildi';   // P2
-    case 'handsRotated': return 'Eller kaydırıldı';     // P2
-    case 'bombPlayed': return '💣 Bomba! Herkes +1 çekti'; // P3
-    default: return null; // emote toast üretmez; balon CircleTable'da gösterilir
+    case 'unoCaught': {
+      const target = nameOf(state, e.targetId);
+      const catcher = nameOf(state, e.catcherId);
+      return `${catcher}, ${target}'i yakaladı → +${e.count}`;
+    }
+    case 'handSwapped': return 'Eller takas edildi';
+    case 'handsRotated': return 'Eller kaydırıldı';
+    case 'bombPlayed': return '💣 Bomba! Herkes +1 çekti';
+    case 'shieldPlayed': return `${who} kalkan koydu 🛡️`;
+    case 'shieldBlocked': return `${who} kalkanla cezayı engelledi`;
+    case 'giftGiven': return `${who} hediye verdi 🎁`;
+    case 'skipAll': return '🎯 Herkes atlandı!';
+    case 'doublePlay': return `${who} çift oynadı 🌀`;
+    default: return null;
   }
 }
 
@@ -195,7 +209,28 @@ function playEventSound(e, state) {
       speakUno();
       break;
     case 'unoPenalty':
+    case 'unoCaught':
       crowd(0.7);
+      break;
+    case 'bombPlayed':
+      playSound('bomb', { volume: 0.9 });
+      crowd(0.6);
+      break;
+    case 'shieldPlayed':
+      playSound('shield', { volume: 0.85 });
+      break;
+    case 'shieldBlocked':
+      playSound('shield', { volume: 0.7, rate: 1.15 });
+      break;
+    case 'giftGiven':
+      playSound('gift', { volume: 0.85 });
+      break;
+    case 'skipAll':
+      playSound('skipall', { volume: 0.85 });
+      crowd(0.5);
+      break;
+    case 'doublePlay':
+      playSound('double', { volume: 0.85 });
       break;
     default:
       break;

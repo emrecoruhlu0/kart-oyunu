@@ -66,6 +66,34 @@ export const RULE_DEFS = [
     type: 'bool',
     default: false,
   },
+  {
+    // P5: açıkken deste'ye kalkan kartı eklenir; bir sonraki gelecek cezayı iptal eder.
+    id: 'shieldCard',
+    label: 'Kalkan kartı olsun mu? (gelecek cezayı engeller) 🛡️',
+    type: 'bool',
+    default: false,
+  },
+  {
+    // P5: açıkken deste'ye hediye kartı eklenir; elinden 1 kartı seçtiğin oyuncuya verirsin.
+    id: 'giftCard',
+    label: 'Hediye kartı olsun mu? (bir kartını rakibe verirsin) 🎁',
+    type: 'bool',
+    default: false,
+  },
+  {
+    // P5: açıkken deste'ye nişancı kartı eklenir; oynayan hariç herkes sırasını kaybeder.
+    id: 'skipAllCard',
+    label: 'Nişancı kartı olsun mu? (herkesi atlar) 🎯',
+    type: 'bool',
+    default: false,
+  },
+  {
+    // P5: açıkken deste'ye çift-oyna kartı eklenir; aynı turda bir kart daha oynarsın.
+    id: 'doubleCard',
+    label: 'Çift oyna kartı olsun mu? (üst üste 2 kart) 🌀',
+    type: 'bool',
+    default: false,
+  },
 ];
 
 /** Klasik mod için varsayılan kural seti. */
@@ -94,6 +122,14 @@ export const MODE_PRESETS = {
   [MODE.BOMB]: () => ({ ...defaultRules(), bombCard: true }),
   // P4: takım davranışı ortogonal (Room.teams + oturma düzeni); kurallar normal.
   [MODE.TEAM]: () => defaultRules(),
+  // P5: özel kart modu — tüm yeni kartlar (kalkan/hediye/nişancı/çift) destede.
+  [MODE.SPECIAL]: () => ({
+    ...defaultRules(),
+    shieldCard: true,
+    giftCard: true,
+    skipAllCard: true,
+    doubleCard: true,
+  }),
 };
 
 /** Bir modun kural setini döndürür (bilinmeyen mod → klasik). */
@@ -105,5 +141,5 @@ export function rulesForMode(mode) {
 export const MODE_CONFIG_DEFAULTS = {
   [MODE.BLITZ]: { turnTimerMs: 10000 },
   [MODE.SCORE]: { winBy: 'target', targetScore: 200, totalRounds: 5 },
-  [MODE.TEAM]: { teamSize: 2 }, // P4: ileride 3v3 için; MVP 2v2.
+  [MODE.TEAM]: { teamSize: 2 }, // 2 → 2v2 (4 oyuncu), 3 → 3v3 (6 oyuncu).
 };

@@ -44,6 +44,21 @@ export function buildDeck(rules = {}) {
     for (let i = 0; i < 4; i++) add(WILD, CARD_TYPE.BOMB);
   }
 
+  // P5: yeni özel kartlar — hepsi renksiz (WILD), activeColor'ı değiştirmez.
+  // Her biri ilgili flag açıkken 4'er tane eklenir (bomba ile aynı kalıp).
+  if (rules.shieldCard) {
+    for (let i = 0; i < 4; i++) add(WILD, CARD_TYPE.SHIELD);
+  }
+  if (rules.giftCard) {
+    for (let i = 0; i < 4; i++) add(WILD, CARD_TYPE.GIFT);
+  }
+  if (rules.skipAllCard) {
+    for (let i = 0; i < 4; i++) add(WILD, CARD_TYPE.SKIPALL);
+  }
+  if (rules.doubleCard) {
+    for (let i = 0; i < 4; i++) add(WILD, CARD_TYPE.DOUBLE);
+  }
+
   return deck;
 }
 

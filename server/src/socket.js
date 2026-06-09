@@ -141,10 +141,11 @@ export function registerSocket(io) {
       }
     }));
 
-    socket.on(C2S.GAME_PLAY_CARD, guard(socket, ({ cardId, chosenColor }) => {
+    socket.on(C2S.GAME_PLAY_CARD, guard(socket, ({ cardId, chosenColor, targetId, giftCardId }) => {
       const { room, playerId } = ctx(socket);
       if (!room?.game) return;
-      const res = room.game.playCard(playerId, cardId, chosenColor);
+      // targetId: P2 (7-0 el takası) ve P5 (hediye) hedefi. giftCardId: P5 verilecek kart.
+      const res = room.game.playCard(playerId, cardId, chosenColor, targetId, giftCardId);
       handleGameResult(io, room, socket, res);
     }));
 
@@ -166,6 +167,15 @@ export function registerSocket(io) {
       const { room, playerId } = ctx(socket);
       if (!room?.game) return;
       const res = room.game.callUno(playerId);
+      if (res.error) return err(socket, res.error);
+      emitGameEvents(io, room, res.events);
+      broadcastGame(io, room);
+    }));
+
+    socket.on(C2S.GAME_CATCH_UNO, guard(socket, ({ targetId }) => {
+      const { room, playerId } = ctx(socket);
+      if (!room?.game) return;
+      const res = room.game.catchUno(playerId, targetId);
       if (res.error) return err(socket, res.error);
       emitGameEvents(io, room, res.events);
       broadcastGame(io, room);

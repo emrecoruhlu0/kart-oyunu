@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { CARD_TYPE, WILD, S2C } from '../../../shared/events.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CARD_TYPE, S2C } from '../../../shared/events.js';
+import { isPlayable } from '../../../shared/playable.js';
 import { socket } from '../socket.js';
+import { sortHand } from '../sortHand.js';
 import Card from '../components/Card.jsx';
 import Hand from '../components/Hand.jsx';
 import CircleTable from '../components/CircleTable.jsx';
@@ -9,30 +11,21 @@ import TargetPicker from '../components/TargetPicker.jsx';
 
 const TR_COLOR = { red: 'Kırmızı', green: 'Yeşil', blue: 'Mavi', yellow: 'Sarı', wild: '—' };
 const EMOTES = ['👍', '😂', '😮', '😡', '🎉', '😢'];
-
-/** İstemci tarafı oynanabilirlik ipucu (sunucu yine de otoriter doğrular). */
-function canPlayHint(card, top, activeColor, pendingDraw, stacking) {
-  if (!top) return false;
-  if (pendingDraw > 0) {
-    if (!stacking) return false;
-    return card.type === CARD_TYPE.DRAW2 || card.type === CARD_TYPE.WILD4;
-  }
-  if (card.color === WILD) return true;
-  if (card.color === activeColor) return true;
-  if (card.type === CARD_TYPE.NUMBER && top.type === CARD_TYPE.NUMBER && card.value === top.value)
-    return true;
-  if (card.type !== CARD_TYPE.NUMBER && card.type === top.type) return true;
-  return false;
-}
+const SORT_KEY = 'kart-oyunu-sort';
 
 export default function GameScreen({ state, actions }) {
   const { game, room, playerId } = state;
-  const [pending, setPending] = useState(null); // renk seçimi bekleyen wild kart
-  const [swapPending, setSwapPending] = useState(null); // P2: hedef seçimi bekleyen 7 kartı
-  const [emotes, setEmotes] = useState({});      // playerId → emote (geçici balon)
+  const [pending, setPending] = useState(null);
+  const [swapPending, setSwapPending] = useState(null);
+  const [giftPending, setGiftPending] = useState(null);
+  const [emotes, setEmotes] = useState({});
+  const [sortMode, setSortMode] = useState(() => {
+    try { return localStorage.getItem(SORT_KEY) || 'none'; } catch { return 'none'; }
+  });
+  const [flyKey, setFlyKey] = useState(0);
   const emoteTimers = useRef({});
+  const prevTopId = useRef(null);
 
-  // Gelen emote olaylarını dinle; her oyuncu için kısa süreli balon göster.
   useEffect(() => {
     const onEvent = (e) => {
       if (e.type !== 'emote') return;
@@ -46,20 +39,40 @@ export default function GameScreen({ state, actions }) {
     return () => socket.off(S2C.GAME_EVENT, onEvent);
   }, []);
 
+  useEffect(() => {
+    const id = game?.topCard?.id;
+    if (id && prevTopId.current && id !== prevTopId.current) {
+      setFlyKey((k) => k + 1);
+    }
+    prevTopId.current = id ?? null;
+  }, [game?.topCard?.id]);
+
   if (!game || !game.you) {
     return <div className="screen"><p>Oyun yükleniyor…</p></div>;
   }
 
+  const rules = game.rules || {};
   const myTurn = game.currentPlayerId === playerId;
-  // pendingDraw>0 ise sunucuda stacking zaten açıktır; ipucu için stacking=true varsayabiliriz.
   const canPlay = (card) =>
-    canPlayHint(card, game.topCard, game.activeColor, game.pendingDraw, true);
+    myTurn && isPlayable(card, game.topCard, game.activeColor, game.pendingDraw, rules);
+
+  const sortedHand = useMemo(
+    () => sortHand(game.you.hand, sortMode),
+    [game.you.hand, sortMode],
+  );
+
+  const setSort = (mode) => {
+    setSortMode(mode);
+    try { localStorage.setItem(SORT_KEY, mode); } catch { /* yoksay */ }
+  };
 
   const onPlay = (card) => {
-    if (card.color === WILD) setPending(card);
-    // P2: 7-0 açıkken 7 oynanırsa önce el-takası hedefi seçtir.
-    else if (game.sevenZero && card.type === CARD_TYPE.NUMBER && card.value === 7) {
+    if (card.type === CARD_TYPE.GIFT) {
+      setGiftPending({ card, targetId: null });
+    } else if (game.sevenZero && card.type === CARD_TYPE.NUMBER && card.value === 7) {
       setSwapPending(card);
+    } else if (card.type === CARD_TYPE.WILD || card.type === CARD_TYPE.WILD4) {
+      setPending(card);
     } else actions.playCard(card.id);
   };
 
@@ -73,8 +86,21 @@ export default function GameScreen({ state, actions }) {
     setSwapPending(null);
   };
 
+  const onPickGiftTarget = (targetId) => {
+    setGiftPending((g) => ({ ...g, targetId }));
+  };
+
+  const onPickGiftCard = (giftCard) => {
+    actions.playCard(giftPending.card.id, undefined, giftPending.targetId, giftCard.id);
+    setGiftPending(null);
+  };
+
   const me = game.players.find((p) => p.id === playerId);
-  const canCallUno = me && me.handCount <= 2 && !me.saidUno;
+  const canCallUno = me && me.handCount === 2 && !me.saidUno;
+  const unoPenaltyOn = rules.unoPenalty !== false;
+  const catchable = game.players.filter(
+    (p) => p.id !== playerId && p.handCount === 1 && !p.saidUno,
+  );
   const currentName = game.players.find((p) => p.id === game.currentPlayerId)?.name || '...';
 
   return (
@@ -108,7 +134,14 @@ export default function GameScreen({ state, actions }) {
         </div>
         <div className="center-info">
           <div className="discard">
-            {game.topCard && <Card card={game.topCard} disabled />}
+            {game.topCard && (
+              <Card
+                key={flyKey}
+                card={game.topCard}
+                disabled
+                className="card-fly-in"
+              />
+            )}
           </div>
           <div className="active-color">
             <b className={`dot ${game.activeColor}`}>{TR_COLOR[game.activeColor]}</b>
@@ -119,6 +152,20 @@ export default function GameScreen({ state, actions }) {
           )}
         </div>
       </CircleTable>
+
+      {unoPenaltyOn && catchable.length > 0 && (
+        <div className="catch-uno-bar">
+          {catchable.map((p) => (
+            <button
+              key={p.id}
+              className="btn small catch-uno"
+              onClick={() => actions.catchUno(p.id)}
+            >
+              {p.name} UNO demedi!
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="emote-bar">
         {EMOTES.map((em) => (
@@ -141,9 +188,25 @@ export default function GameScreen({ state, actions }) {
       </div>
 
       <div className="my-hand-area">
-        <div className="my-label">Senin elin ({game.you.hand.length})</div>
+        <div className="hand-toolbar">
+          <span className="my-label">Senin elin ({game.you.hand.length})</span>
+          <div className="sort-btns">
+            <button
+              className={`btn tiny ${sortMode === 'color' ? 'primary' : ''}`}
+              onClick={() => setSort(sortMode === 'color' ? 'none' : 'color')}
+            >
+              Renk
+            </button>
+            <button
+              className={`btn tiny ${sortMode === 'type' ? 'primary' : ''}`}
+              onClick={() => setSort(sortMode === 'type' ? 'none' : 'type')}
+            >
+              Tip
+            </button>
+          </div>
+        </div>
         <Hand
-          cards={game.you.hand}
+          cards={sortedHand}
           canPlay={canPlay}
           onPlay={onPlay}
           myTurn={myTurn}
@@ -161,6 +224,32 @@ export default function GameScreen({ state, actions }) {
           onPick={onPickTarget}
           onCancel={() => setSwapPending(null)}
         />
+      )}
+
+      {giftPending && !giftPending.targetId && (
+        <TargetPicker
+          title="Hediye: kime?"
+          players={game.players}
+          meId={playerId}
+          onPick={onPickGiftTarget}
+          onCancel={() => setGiftPending(null)}
+        />
+      )}
+
+      {giftPending && giftPending.targetId && (
+        <div className="modal-overlay" onClick={() => setGiftPending(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>Hangi kartı vereceksin?</h3>
+            <div className="gift-card-grid">
+              {game.you.hand
+                .filter((c) => c.id !== giftPending.card.id)
+                .map((c) => (
+                  <Card key={c.id} card={c} small onClick={() => onPickGiftCard(c)} />
+                ))}
+            </div>
+            <button className="btn ghost" onClick={() => setGiftPending(null)}>Vazgeç</button>
+          </div>
+        </div>
       )}
     </div>
   );

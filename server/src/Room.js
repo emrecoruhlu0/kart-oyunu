@@ -227,6 +227,10 @@ export class Room {
       if ('totalRounds' in patch) {
         cfg.totalRounds = clamp(Math.round(Number(patch.totalRounds) || 5), 2, 15);
       }
+      if ('teamSize' in patch) {
+        const ts = Math.round(Number(patch.teamSize) || 2);
+        cfg.teamSize = ts === 3 ? 3 : 2;
+      }
     }
     this.touch();
     return { ok: true };
@@ -237,18 +241,17 @@ export class Room {
     if (this.phase !== PHASE.LOBBY) return { error: 'Zaten başladı.' };
     if (this.order.length < MIN_PLAYERS) return { error: 'En az 2 oyuncu gerekli.' };
 
-    // P4: eşli mod — çift ve ≥4 oyuncu; takımlar dengeli olmalı; çapraz diz.
+    // P4: eşli mod — 2v2 (4) veya 3v3 (6); takımlar dengeli olmalı; çapraz diz.
     if (this.mode === MODE.TEAM) {
-      if (this.order.length < 4 || this.order.length % 2 !== 0) {
-        return { error: 'Eşli mod için çift sayıda (≥4) oyuncu gerekli.' };
+      const teamSize = this.modeConfig.teamSize === 3 ? 3 : 2;
+      const required = teamSize * 2;
+      if (this.order.length !== required) {
+        return { error: `Eşli mod için tam ${required} oyuncu gerekli (${teamSize}v${teamSize}).` };
       }
-      // Eksik atamaları tamamla (UI hiç dokunmadıysa veya yeni katılan kaldıysa).
       for (const id of this.order) if (!this.teams.has(id)) this.teams.set(id, 0);
-      const half = this.order.length / 2;
       let t0 = 0;
       for (const id of this.order) if (this.teams.get(id) === 0) t0++;
-      // Dengesizse (manuel seçim bozuk) otomatik dengeli atamaya geri dön.
-      if (t0 !== half) this.assignTeams();
+      if (t0 !== teamSize) this.assignTeams();
       this.order = this.buildSeatingOrder();
     }
 

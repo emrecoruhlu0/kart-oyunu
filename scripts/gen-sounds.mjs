@@ -72,9 +72,80 @@ function crowd(baseFreq, dur) {
   return out;
 }
 
+// Bomba: düşük frekanslı patlama.
+function bomb() {
+  const dur = 0.35, n = Math.floor(SR * dur), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const env = Math.exp(-t * 9);
+    const f = 90 - t * 120;
+    out[i] = (Math.sin(2 * Math.PI * Math.max(40, f) * t) * 0.7 + noise() * 0.5) * env * 0.8;
+  }
+  return out;
+}
+
+// Kalkan: metalik çınlama.
+function shield() {
+  const dur = 0.28, n = Math.floor(SR * dur), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const env = Math.exp(-t * 7);
+    out[i] = (
+      Math.sin(2 * Math.PI * 620 * t) * 0.5 +
+      Math.sin(2 * Math.PI * 930 * t) * 0.3
+    ) * env * 0.7;
+  }
+  return out;
+}
+
+// Hediye: neşeli kısa ding.
+function gift() {
+  const dur = 0.25, n = Math.floor(SR * dur), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const env = Math.exp(-t * 10);
+    out[i] = Math.sin(2 * Math.PI * (520 + t * 200) * t) * env * 0.65;
+  }
+  return out;
+}
+
+// Nişancı: hızlı whoosh.
+function skipall() {
+  const dur = 0.3, n = Math.floor(SR * dur), out = new Float32Array(n);
+  let prev = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const env = Math.min(1, t * 15) * Math.exp(-t * 8);
+    const lp = prev = prev * 0.7 + noise() * 0.3;
+    const sweep = Math.sin(2 * Math.PI * (200 + t * 600) * t) * 0.25;
+    out[i] = (lp + sweep) * env * 0.75;
+  }
+  return out;
+}
+
+// Çift oyna: parlama / sparkle.
+function doublePlay() {
+  const dur = 0.22, n = Math.floor(SR * dur), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const env = Math.exp(-t * 12);
+    out[i] = (
+      Math.sin(2 * Math.PI * 880 * t) * 0.4 +
+      Math.sin(2 * Math.PI * 1320 * t) * 0.25 +
+      noise() * 0.1
+    ) * env * 0.6;
+  }
+  return out;
+}
+
 writeFileSync(join(OUT, 'play.wav'), toWav(play()));
 writeFileSync(join(OUT, 'draw.wav'), toWav(draw()));
-writeFileSync(join(OUT, 'ooh.wav'), toWav(crowd(300, 0.7)));  // hafif şaşırma "ooo"
-writeFileSync(join(OUT, 'aah.wav'), toWav(crowd(420, 0.9)));  // büyük tepki "aaa"
+writeFileSync(join(OUT, 'ooh.wav'), toWav(crowd(300, 0.7)));
+writeFileSync(join(OUT, 'aah.wav'), toWav(crowd(420, 0.9)));
+writeFileSync(join(OUT, 'bomb.wav'), toWav(bomb()));
+writeFileSync(join(OUT, 'shield.wav'), toWav(shield()));
+writeFileSync(join(OUT, 'gift.wav'), toWav(gift()));
+writeFileSync(join(OUT, 'skipall.wav'), toWav(skipall()));
+writeFileSync(join(OUT, 'double.wav'), toWav(doublePlay()));
 
-console.log(`Wrote 4 sounds to ${OUT}`);
+console.log(`Wrote 9 sounds to ${OUT}`);

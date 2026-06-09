@@ -13,7 +13,8 @@ const MODE_LABELS = {
   [MODE.NOMERCY]: 'No Mercy',
   [MODE.SEVENZERO]: '7-0 Kuralı',
   [MODE.BOMB]: 'Bomba',
-  [MODE.TEAM]: 'Eşli (2v2)',
+  [MODE.TEAM]: 'Eşli (2v2 / 3v3)',
+  [MODE.SPECIAL]: 'Özel Kartlar',
 };
 
 const MODE_DESC = {
@@ -28,20 +29,20 @@ const MODE_DESC = {
   [MODE.NOMERCY]: 'En agresif kombinasyon: 5 kart, stacking, zorunlu oynama, UNO cezası.',
   [MODE.SEVENZERO]: '7 oynayınca el takası, 0 oynayınca eller kayar.',
   [MODE.BOMB]: 'Destede bomba kartı var: oynanınca herkes +1 çeker.',
-  [MODE.TEAM]: 'Takımlı 2v2: bir oyuncu bitirince takımı kazanır.',
+  [MODE.TEAM]: 'Takımlı oyun: 2v2 (4) veya 3v3 (6) oyuncu; biri bitirince takım kazanır.',
+  [MODE.SPECIAL]: 'Destede özel kartlar: 🛡️ Kalkan, 🎁 Hediye, 🎯 Nişancı, 🌀 Çift Oyna.',
 };
 
 const MODE_ORDER = [
   MODE.CLASSIC, MODE.QUICK, MODE.CHAOS,
   MODE.MARATHON, MODE.ROULETTE, MODE.NOMERCY,
-  MODE.SEVENZERO, MODE.BOMB,
+  MODE.SEVENZERO, MODE.BOMB, MODE.SPECIAL,
   MODE.BLITZ, MODE.SCORE, MODE.TEAM, MODE.CUSTOM,
 ];
 
 export default function LobbyScreen({ state, actions }) {
   const { room, playerId } = state;
   const isOwner = room.ownerId === playerId;
-  const enough = room.players.length >= 2;
   const cfg = room.modeConfig || {};
 
   return (
@@ -88,7 +89,25 @@ export default function LobbyScreen({ state, actions }) {
             </div>
           )}
 
-          {room.mode === MODE.TEAM && <TeamLineup room={room} actions={actions} meId={playerId} isOwner />}
+          {room.mode === MODE.TEAM && (
+            <>
+              <div className="mode-config">
+                <span className="field-label">Takım boyutu</span>
+                <div className="seg">
+                  {[2, 3].map((ts) => (
+                    <button
+                      key={ts}
+                      className={`btn ${(cfg.teamSize ?? 2) === ts ? 'primary' : ''}`}
+                      onClick={() => actions.setConfig({ teamSize: ts })}
+                    >
+                      {ts}v{ts} ({ts * 2} oyuncu)
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <TeamLineup room={room} actions={actions} meId={playerId} isOwner />
+            </>
+          )}
 
           {room.mode === MODE.SCORE && (
             <div className="mode-config">
@@ -131,10 +150,10 @@ export default function LobbyScreen({ state, actions }) {
 
           <button
             className="btn primary big"
-            disabled={!enough}
+            disabled={!canStart(room)}
             onClick={() => actions.startGame()}
           >
-            {enough ? 'Oyunu Başlat' : 'En az 2 oyuncu gerekli'}
+            {startLabel(room)}
           </button>
         </>
       ) : (
@@ -151,6 +170,31 @@ export default function LobbyScreen({ state, actions }) {
   );
 }
 
+function teamSizeOf(room) {
+  return room.modeConfig?.teamSize === 3 ? 3 : 2;
+}
+
+function canStart(room) {
+  if (room.players.length < 2) return false;
+  if (room.mode === MODE.TEAM) {
+    const ts = teamSizeOf(room);
+    return room.players.length === ts * 2;
+  }
+  return true;
+}
+
+function startLabel(room) {
+  if (room.mode === MODE.TEAM) {
+    const ts = teamSizeOf(room);
+    const need = ts * 2;
+    const n = room.players.length;
+    if (n === need) return 'Oyunu Başlat';
+    return `${need} oyuncu gerekli (${ts}v${ts}) — şu an ${n}`;
+  }
+  if (room.players.length < 2) return 'En az 2 oyuncu gerekli';
+  return 'Oyunu Başlat';
+}
+
 const TEAM_NAMES = ['Takım Mavi', 'Takım Kırmızı'];
 
 /**
@@ -161,7 +205,9 @@ function TeamLineup({ room, actions, meId, isOwner }) {
   const members = (t) => room.players.filter((p) => (p.team ?? 0) === t);
   const t0 = members(0);
   const t1 = members(1);
-  const balanced = t0.length === t1.length && room.players.length % 2 === 0 && room.players.length >= 4;
+  const ts = teamSizeOf(room);
+  const need = ts * 2;
+  const balanced = t0.length === ts && t1.length === ts && room.players.length === need;
 
   return (
     <div className="team-lineup">
@@ -190,7 +236,7 @@ function TeamLineup({ room, actions, meId, isOwner }) {
         </div>
       ))}
       {!balanced && (
-        <p className="team-warn">⚠️ Takımlar eşit ve çift (≥4) olmalı.</p>
+        <p className="team-warn">⚠️ Tam {need} oyuncu ve her takımda {ts} kişi olmalı.</p>
       )}
     </div>
   );

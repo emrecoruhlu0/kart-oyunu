@@ -5,8 +5,13 @@
 const SRC = {
   play: '/sounds/play.wav',
   draw: '/sounds/draw.wav',
-  ooh: '/sounds/ooh.wav',   // hafif şaşırma
-  aah: '/sounds/aah.wav',   // büyük tepki / hayal kırıklığı
+  ooh: '/sounds/ooh.wav',
+  aah: '/sounds/aah.wav',
+  bomb: '/sounds/bomb.wav',
+  shield: '/sounds/shield.wav',
+  gift: '/sounds/gift.wav',
+  skipall: '/sounds/skipall.wav',
+  double: '/sounds/double.wav',
 };
 
 const STORAGE_KEY = 'kart-oyunu-sound';
@@ -47,19 +52,17 @@ export function speakUno() {
     u.rate = 1.05;
     u.pitch = 1.1;
     u.volume = 1;
-    synth.cancel(); // birikmesin
+    synth.cancel();
     synth.speak(u);
   } catch { /* yoksay */ }
 }
 
 /**
  * Kalabalık tepkisi. intensity 0..1 — yükseldikçe daha gür/tiz ve "aah"a kayar.
- * +2/+4 birikimi arttıkça GameScreen bunu büyük intensity ile çağırır.
  */
 export function crowd(intensity = 0.3) {
   if (!enabled) return;
   const i = Math.max(0, Math.min(1, intensity));
   const name = i >= 0.55 ? 'aah' : 'ooh';
-  // Şiddetle birlikte ses yükselir ve hafif tizleşir (heyecan hissi).
   playSound(name, { volume: 0.5 + i * 0.5, rate: 0.95 + i * 0.25 });
 }

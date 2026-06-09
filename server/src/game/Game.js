@@ -1,4 +1,4 @@
-import { CARD_TYPE, WILD } from '../../../shared/events.js';
+import { CARD_TYPE } from '../../../shared/events.js';
 import { handPoints } from '../../../shared/scoring.js';
 import { buildDeck, shuffle, draw } from './deck.js';
 import {
@@ -34,6 +34,8 @@ export class Game {
     this.pendingDraw = 0;
     /** @type {Set<string>} say "UNO" demiş (1 karta düşerken) oyuncular */
     this.saidUno = new Set();
+    /** P5: kalkanı aktif oyuncular — bir sonraki gelecek ceza onlarda iptal edilir. */
+    this.shielded = new Set();
     /** @type {string|null} */
     this.winnerId = null;
     /** Bu turda oyuncu zaten kart çekti mi (drawToMatch kapalıyken pas için). */
@@ -84,9 +86,10 @@ export class Game {
    * @param {string} playerId
    * @param {string} cardId
    * @param {string} [chosenColor] wild için zorunlu
-   * @param {string} [targetId]    P2: 7 ile el takası hedefi (sevenZero açıkken)
+   * @param {string} [targetId]    P2: 7 ile el takası hedefi / P5: hediye-nişancı hedefi
+   * @param {string} [giftCardId]  P5: hediye kartıyla verilecek elindeki kartın id'si
    */
-  playCard(playerId, cardId, chosenColor, targetId) {
+  playCard(playerId, cardId, chosenColor, targetId, giftCardId) {
     if (this.winnerId) return { error: 'Oyun bitti.' };
     if (playerId !== this.currentPlayerId) return { error: 'Sıra sizde değil.' };
 
@@ -98,12 +101,18 @@ export class Game {
     if (!isPlayable(card, this.topCard, this.activeColor, this.pendingDraw, this.rules)) {
       return { error: 'Bu kart oynanamaz.' };
     }
-    if (card.color === WILD && card.type !== CARD_TYPE.BOMB && !chosenColor) {
+    // Yalnız gerçek WILD/WILD4 renk seçtirir. Diğer renksiz kartlar (bomba ve
+    // P5: kalkan/hediye/nişancı/çift) renk gerektirmez — activeColor'ı değiştirmezler.
+    const needsColor = card.type === CARD_TYPE.WILD || card.type === CARD_TYPE.WILD4;
+    if (needsColor && !chosenColor) {
       return { error: 'Renk seçmelisiniz.' };
     }
     // P2-HOOK (kart elden çıkmadan ÖNCE doğrula): 7 oynanıyorsa geçerli takas hedefi gerekir.
     const swapErr = this._validateSevenZero(playerId, card, targetId);
     if (swapErr) return { error: swapErr };
+    // P5-HOOK (kart elden çıkmadan ÖNCE doğrula): hediye geçerli hedef + verilecek kart ister.
+    const giftErr = this._validateGift(playerId, card, targetId, giftCardId);
+    if (giftErr) return { error: giftErr };
 
     // Kartı elden çıkar
     hand.splice(idx, 1);
@@ -139,6 +148,10 @@ export class Game {
     if (this.rules.sevenZero && card.type === CARD_TYPE.NUMBER) {
       this._applySevenZero(playerId, card, targetId, events);
     }
+    // P5-HOOK: kalkan → oynayan, bir sonraki gelecek cezaya karşı korunur.
+    if (card.type === CARD_TYPE.SHIELD) this.shielded.add(playerId);
+    // P5-HOOK: hediye → seçilen kart hedefe verilir (doğrulama yukarıda yapıldı).
+    if (card.type === CARD_TYPE.GIFT) this._applyGift(playerId, targetId, giftCardId, events);
     // Birikmiş ceza miktarını cardPlayed'e yaz: client'ta kalabalık tepkisi şiddeti
     // birikme arttıkça yükselir (+2 üstüne +4 vb.).
     playedEvent.pendingDraw = this.pendingDraw;
@@ -159,10 +172,26 @@ export class Game {
   _resolvePendingDraw(events) {
     const victimIdx = nextIndex(this.turnIndex, this.direction, this.order.length, 1);
     const victimId = this.order[victimIdx];
+    // P5: kalkanlı kurban cezadan muaf; kalkan tek kullanımlık (tüketilir).
+    if (this._consumeShield(victimId, events)) {
+      this.pendingDraw = 0;
+      return;
+    }
     const cards = draw(this, this.pendingDraw);
     this.hands.get(victimId).push(...cards);
     events.push({ type: 'drewCards', playerId: victimId, count: cards.length, forced: true });
     this.pendingDraw = 0;
+  }
+
+  /**
+   * P5: Verilen oyuncunun kalkanı varsa tüketir ve true döner (ceza iptal).
+   * Yoksa false döner. Çağıran taraf true ise çekimi atlamalı.
+   */
+  _consumeShield(playerId, events) {
+    if (!this.shielded.has(playerId)) return false;
+    this.shielded.delete(playerId);
+    events.push({ type: 'shieldBlocked', playerId });
+    return true;
   }
 
   /**
@@ -179,6 +208,13 @@ export class Game {
 
     // Stacking açık ve ceza birikti: çekmek = cezayı kabul edip sırayı geçmek.
     if (this.pendingDraw > 0) {
+      // P5: kalkanlı oyuncu çekmek yerine cezayı engeller (kalkan tüketilir).
+      if (this._consumeShield(playerId, events)) {
+        this.pendingDraw = 0;
+        this.saidUno.delete(playerId);
+        this._advance(1);
+        return { events };
+      }
       const cards = draw(this, this.pendingDraw);
       hand.push(...cards);
       events.push({ type: 'drewCards', playerId, count: cards.length, forced: true });
@@ -246,14 +282,41 @@ export class Game {
     return { events: [] };
   }
 
-  /** Oyuncu "UNO" der (1 karta düşmeden hemen önce/sonra). */
+  /** Oyuncu "UNO" der. Son kart kalmadan önce: elinde tam 2 kart varken. */
   callUno(playerId) {
     const count = this.handCount(playerId);
-    if (count <= 2) {
+    if (count === 2) {
       this.saidUno.add(playerId);
       return { events: [{ type: 'unoCalled', playerId }] };
     }
     return { error: 'Henüz UNO diyemezsiniz.' };
+  }
+
+  /**
+   * Rakip UNO yakalama: hedefin elinde tam 1 kart varken UNO dememişse +2 ceza.
+   * @param {string} catcherId yakalayan oyuncu
+   * @param {string} targetId  UNO demeyen rakip
+   */
+  catchUno(catcherId, targetId) {
+    if (this.winnerId) return { error: 'Oyun bitti.' };
+    if (!this.rules.unoPenalty) return { error: 'UNO cezası bu odada kapalı.' };
+    if (catcherId === targetId) return { error: 'Kendinizi yakalayamazsınız.' };
+    if (!this.order.includes(targetId)) return { error: 'Geçersiz hedef.' };
+    if (this.handCount(targetId) !== 1) return { error: 'Hedefin elinde tam 1 kart olmalı.' };
+    if (this.saidUno.has(targetId)) return { error: 'Hedef zaten UNO demiş.' };
+
+    const hand = this.hands.get(targetId);
+    const penalty = draw(this, 2);
+    hand.push(...penalty);
+    this.saidUno.delete(targetId);
+    return {
+      events: [{
+        type: 'unoCaught',
+        catcherId,
+        targetId,
+        count: penalty.length,
+      }],
+    };
   }
 
   /** Skor modu: kazananın bu elde kazandığı puan = diğer ellerin toplam puanı. */
@@ -334,12 +397,54 @@ export class Game {
   _applyBomb(playerId, events) {
     for (const pid of this.order) {
       if (pid === playerId) continue; // oynayan hariç
+      // P5: kalkanlı oyuncu bombadan etkilenmez (kalkan tüketilir).
+      if (this._consumeShield(pid, events)) continue;
       const c = draw(this, 1);
       if (c.length) {
         this.hands.get(pid).push(...c);
         events.push({ type: 'drewCards', playerId: pid, count: c.length, forced: true });
       }
     }
+  }
+
+  // ---- P5: hediye kartı ----
+
+  /**
+   * Hediye oynanırken hedef + verilecek kartı doğrular. Geçersizse hata mesajı
+   * (string), sorun yoksa null. giftCard kapalı veya kart hediye değilse her zaman null.
+   * @returns {string|null}
+   */
+  _validateGift(playerId, card, targetId, giftCardId) {
+    if (card.type !== CARD_TYPE.GIFT) return null;
+    if (!targetId || targetId === playerId || !this.order.includes(targetId)) {
+      return 'Hediye için geçerli bir hedef oyuncu seçin.';
+    }
+    const hand = this.hands.get(playerId);
+    // Hediye kartının kendisi henüz elde (çıkarılmadan önce doğruluyoruz);
+    // verilecek kart elinde olmalı ve hediye kartının kendisi olmamalı.
+    if (!giftCardId || giftCardId === card.id) {
+      return 'Vermek için elinizden bir kart seçin.';
+    }
+    if (!hand.some((c) => c.id === giftCardId)) {
+      return 'Verilecek kart elinizde yok.';
+    }
+    return null;
+  }
+
+  /**
+   * P5: hediye efekti — playerId elinden giftCardId'yi çıkarıp targetId'ye verir.
+   * Doğrulama playCard içinde (_validateGift) yapıldı; burada güvenle uygulanır.
+   */
+  _applyGift(playerId, targetId, giftCardId, events) {
+    const hand = this.hands.get(playerId);
+    const idx = hand.findIndex((c) => c.id === giftCardId);
+    if (idx === -1) return; // savunma; doğrulama zaten geçti
+    const [gifted] = hand.splice(idx, 1);
+    this.hands.get(targetId).push(gifted);
+    events.push({ type: 'giftGiven', playerId, targetId });
+    // El sayıları değişti → UNO işaretlerini ilgili oyuncularda sıfırla.
+    if (hand.length !== 1) this.saidUno.delete(playerId);
+    this.saidUno.delete(targetId);
   }
 
   /** Sırası gelen oyuncu için otomatik hamle (disconnect timeout). */
@@ -351,15 +456,24 @@ export class Game {
       // çekilen oynanabilir; forcePlay'i tetiklememek için oyna
       const hand = this.hands.get(playerId);
       const last = hand[hand.length - 1];
-      const color = last.color === WILD ? 'red' : undefined;
-      // P2: sevenZero açıkken 7 oynanırsa takas hedefi zorunlu → otomatik olarak
-      // sıradaki oyuncuyu seç (bot mantığı; sevenZero kapalıyken undefined kalır).
+      // Yalnız gerçek WILD/WILD4 renk ister; diğer renksiz kartlar (bomba/kalkan/
+      // hediye/nişancı/çift) renk seçtirmez.
+      const needsColor = last.type === CARD_TYPE.WILD || last.type === CARD_TYPE.WILD4;
+      const color = needsColor ? 'red' : undefined;
+      // P2/P5: hedef gerektiren kartlar için otomatik olarak sıradaki oyuncuyu seç.
       let targetId;
+      let giftCardId;
+      const nextId = () => this.order[nextIndex(this.turnIndex, this.direction, this.order.length, 1)];
       if (this.rules.sevenZero && last.type === CARD_TYPE.NUMBER && last.value === 7) {
-        const ti = nextIndex(this.turnIndex, this.direction, this.order.length, 1);
-        targetId = this.order[ti];
+        targetId = nextId();
+      } else if (last.type === CARD_TYPE.GIFT) {
+        targetId = nextId();
+        // Verilecek kart: hediye kartının kendisi dışında elindeki ilk kart.
+        const other = hand.find((c) => c.id !== last.id);
+        if (!other) return this.drawCard(playerId); // güvenlik: verecek kart yoksa hediye oynama
+        giftCardId = other.id;
       }
-      return this.playCard(playerId, last.id, color, targetId);
+      return this.playCard(playerId, last.id, color, targetId, giftCardId);
     }
     return d;
   }
