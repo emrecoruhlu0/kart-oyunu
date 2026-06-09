@@ -6,7 +6,9 @@ import { Server } from 'socket.io';
 import { registerSocket } from './socket.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const PORT = process.env.PORT || 3000;
+// Not: 3000 yerel ortamda open-webui (Docker), 3002 başka bir node süreci tarafından
+// kullanıldığı için 3003 varsayıldı. Gerekirse PORT env ile değiştirilebilir.
+const PORT = process.env.PORT || 3003;
 // Prod'da yalnız izinli origin'lere CORS aç. Virgülle ayrılmış liste; boşsa
 // same-origin (reverse proxy arkasında) varsayılır.
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')

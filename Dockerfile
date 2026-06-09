@@ -12,6 +12,8 @@ RUN npm run build   # client/dist üretir (Express bunu serve eder)
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
+# App varsayılanı yerelde 3003; container her zaman 3000 dinlesin (EXPOSE 3000 ile uyumlu).
+ENV PORT=3000
 COPY package*.json ./
 COPY server/package.json server/package.json
 COPY client/package.json client/package.json
