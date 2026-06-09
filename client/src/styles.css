@@ -113,12 +113,75 @@ input {
 
 .controls { display: flex; gap: 10px; justify-content: center; margin: 12px 0; }
 
+/* ===== Kart çekme gerekiyor: görsel geri bildirim ===== */
+/* Çekme destesi parlasın/nabız atsın */
+.pile.draw.must-draw {
+  border-radius: 12px;
+  animation: drawPulse 1.1s ease-in-out infinite;
+}
+.pile.draw.must-draw .pile-label {
+  color: #ffe08a; font-weight: 800;
+}
+@keyframes drawPulse {
+  0%,100% { filter: drop-shadow(0 0 0 #ffd24d00); transform: scale(1); }
+  50% { filter: drop-shadow(0 0 10px #ffd24dcc); transform: scale(1.07); }
+}
+/* "Kart Çek" butonu belirginleşsin */
+.btn.draw-cta {
+  background: var(--green); border-color: #9dffb0; color: #0c1c0a; font-weight: 800;
+  animation: ctaPulse 1.1s ease-in-out infinite;
+}
+@keyframes ctaPulse {
+  0%,100% { box-shadow: 0 0 0 0 #2faa4faa; }
+  50% { box-shadow: 0 0 0 8px #2faa4f00; }
+}
+/* İpucu metni */
+.draw-hint {
+  text-align: center; font-size: 14px; font-weight: 700; color: #ffe08a;
+  margin: 4px 0 -4px;
+}
+
 .my-hand-area { margin-top: 12px; }
 .my-label { text-align: center; font-size: 13px; color: #9aa6bd; margin-bottom: 8px; }
 .hand {
   display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
   max-height: 42vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
   padding: 4px;
+}
+
+/* ===== Yay / yelpaze düzeni (gerçek el gibi) ===== */
+.hand.fan {
+  flex-wrap: nowrap; gap: 0; overflow: visible;
+  align-items: flex-end; justify-content: center;
+  /* yay aşağı kavisli olduğu için üstte biraz nefes payı bırak */
+  padding: 26px 8px 6px;
+}
+.hand.fan .fan-slot {
+  /* kartlar üst üste binsin: her slot bir miktar sola gömülür */
+  margin-inline: -14px;
+  /* ortadan uzaklığın mutlak değeri (kavis ve istif sırası için) */
+  --abs: max(var(--off), -1 * var(--off));
+  /* yay: ortadan uzaklaştıkça +3°/kart döner, ve kenarlar aşağı kavislenir */
+  transform: rotate(calc(var(--off) * 3.2deg)) translateY(calc(var(--abs) * var(--abs) * 1.1px));
+  transform-origin: bottom center;
+  transition: transform .14s ease, margin .14s ease;
+  /* ortadaki kartlar üstte görünsün (kenarlar arkada) */
+  z-index: calc(100 - var(--abs));
+}
+/* hover/odak: o kart dönmeden, büyüyerek öne fırlasın ve komşularını itmesin */
+@media (hover: hover) {
+  .hand.fan .fan-slot:hover {
+    transform: translateY(-22px) scale(1.12) rotate(0deg);
+    z-index: 200;
+  }
+}
+.hand.fan .fan-slot:active { transform: translateY(-16px) scale(1.08) rotate(0deg); z-index: 200; }
+/* yay içinde kartın kendi hover/active translate'i çakışmasın diye sıfırla */
+.hand.fan .fan-slot .card.playable:hover,
+.hand.fan .fan-slot .card.playable:active { transform: none; }
+/* dar ekranda kartlar daha çok binsin ki taşmasın */
+@media (max-width: 560px) {
+  .hand.fan .fan-slot { margin-inline: -20px; }
 }
 
 /* Kart */
@@ -273,6 +336,36 @@ input {
   /* renk seçici modalı ekrana yayılsın */
   .modal { width: 100%; max-width: 360px; }
   .color-btn { padding: 26px; font-size: 17px; }
+
+  /* === Mobil: tek ekrana sığma önceliği === */
+  /* dikey boşlukları kıs */
+  .game .game-bar { margin-bottom: 2px; }
+  .turn-banner { font-size: 14px; padding: 6px 12px; }
+  .turn-banner.my-turn { font-size: 18px; padding: 8px 18px; }
+
+  /* emote barı kompakt: tek satır, daha küçük, taşarsa yatay kaydır */
+  .emote-bar {
+    flex-wrap: nowrap; overflow-x: auto; gap: 4px; margin: 2px 0;
+    -webkit-overflow-scrolling: touch; justify-content: flex-start;
+    padding-bottom: 2px;
+  }
+  .emote-bar::-webkit-scrollbar { display: none; }
+  .emote-btn { font-size: 22px; min-height: 40px; padding: 3px 9px; }
+
+  /* kontrol + sort kompakt */
+  .controls { margin: 6px 0; }
+  .controls .btn { padding: 11px 6px; font-size: 14px; min-height: 42px; }
+  .hand-toolbar { margin-bottom: 2px; }
+  .my-label { font-size: 12px; margin-bottom: 2px; }
+  .draw-hint { font-size: 13px; }
+
+  /* el alanı ekranın altına sabitlensin → kartlar her zaman görünür */
+  .my-hand-area {
+    position: sticky; bottom: 0; z-index: 20; margin-top: 6px;
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+    background: linear-gradient(to top, var(--dark) 70%, transparent);
+  }
+  .hand.fan { padding-top: 18px; }
 }
 
 /* çok kısa ekranlarda (yatay telefon) el alanını küçült */
@@ -401,11 +494,20 @@ input {
 .round-summary .goal { color: #9aa6bd; font-size: 13px; }
 
 @media (max-width: 560px) {
-  .circle-table { height: 380px; max-width: 100%; }
-  .seat { width: 70px; }
-  .seat-avatar-wrap, .seat .avatar { width: 48px !important; height: 48px !important; }
-  .turn-ring { width: 60px; height: 60px; inset: -6px; }
-  .table-center { gap: 12px; }
+  /* masa küçülsün → kartlara yer açılsın (tek ekran önceliği) */
+  .circle-table { height: 300px; max-width: 100%; margin: 2px auto; }
+  .seat { width: 64px; }
+  .seat-avatar-wrap, .seat .avatar { width: 44px !important; height: 44px !important; }
+  .turn-ring { width: 56px; height: 56px; inset: -6px; }
+  .seat-name { font-size: 11px; }
+  .seat-count { font-size: 10px; }
+  .table-center { gap: 10px; }
+}
+
+/* dar VE alçak ekranlarda (çoğu telefon dik) masayı iyice küçült */
+@media (max-width: 560px) and (max-height: 740px) {
+  .circle-table { height: 260px; }
+  .seat-avatar-wrap, .seat .avatar { width: 40px !important; height: 40px !important; }
 }
 
 /* P4: Eşli (2v2) mod — takım renkleri (0 = mavi, 1 = kırmızı). */

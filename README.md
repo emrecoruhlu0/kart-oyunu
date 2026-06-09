@@ -85,7 +85,11 @@ Mod presetleri `shared/rules.js` içindeki `MODE_PRESETS` / `MODE_CONFIG_DEFAULT
 - **Sesler:** Kart atma/çekme, kalabalık tepkisi, özel kart sesleri (bomba/kalkan/hediye/nişancı/çift), UNO TTS.
 - **Emote:** Hızlı reaksiyon balonları.
 
-Varlıklar: `client/public/avatars/*.svg`, `client/public/sounds/*.wav` — `npm run gen:assets` ile üretilir.
+Varlıklar: `client/public/avatars/*.svg` — `npm run gen:assets` ile üretilir.
+Ses dosyaları (`client/public/sounds/*.wav`) Kenney "Interface Sounds" setinden
+alınmıştır (CC0 1.0 — kamu malı, atıf zorunlu değil): <https://kenney.nl/assets/interface-sounds>.
+Not: `npm run gen:assets` ses üretimini de içeriyorsa bu gerçek sesleri sentetiklerle
+ezebilir; ses güncellemek istemiyorsan yalnızca avatar üretimini çalıştır.
 
 ## Klasör yapısı
 - `shared/` — event isimleri, kurallar, oynanabilirlik (`playable.js`)

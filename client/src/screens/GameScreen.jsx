@@ -47,6 +47,13 @@ export default function GameScreen({ state, actions }) {
     prevTopId.current = id ?? null;
   }, [game?.topCard?.id]);
 
+  // Hook'lar koşulsuz çağrılmalı (Rules of Hooks) → erken return'den ÖNCE.
+  // game henüz yokken güvenli boş el ile çalışır.
+  const sortedHand = useMemo(
+    () => sortHand(game?.you?.hand || [], sortMode),
+    [game?.you?.hand, sortMode],
+  );
+
   if (!game || !game.you) {
     return <div className="screen"><p>Oyun yükleniyor…</p></div>;
   }
@@ -55,11 +62,6 @@ export default function GameScreen({ state, actions }) {
   const myTurn = game.currentPlayerId === playerId;
   const canPlay = (card) =>
     myTurn && isPlayable(card, game.topCard, game.activeColor, game.pendingDraw, rules);
-
-  const sortedHand = useMemo(
-    () => sortHand(game.you.hand, sortMode),
-    [game.you.hand, sortMode],
-  );
 
   const setSort = (mode) => {
     setSortMode(mode);
@@ -97,6 +99,8 @@ export default function GameScreen({ state, actions }) {
 
   const me = game.players.find((p) => p.id === playerId);
   const canCallUno = me && me.handCount === 2 && !me.saidUno;
+  // Çekme gerekiyor: sıra sende ve elinde oynanabilir kart yok → deste/buton vurgulanır.
+  const mustDraw = myTurn && !sortedHand.some(canPlay);
   const unoPenaltyOn = rules.unoPenalty !== false;
   const catchable = game.players.filter(
     (p) => p.id !== playerId && p.handCount === 1 && !p.saidUno,
@@ -127,7 +131,10 @@ export default function GameScreen({ state, actions }) {
         turnTimerMs={game.turnTimerMs}
         emotes={emotes}
       >
-        <div className="pile draw" onClick={() => myTurn && actions.drawCard()}>
+        <div
+          className={`pile draw ${mustDraw ? 'must-draw' : ''}`}
+          onClick={() => myTurn && actions.drawCard()}
+        >
           <Card faceDown />
           <span className="pile-count">{game.drawPileCount}</span>
           <span className="pile-label">Çek</span>
@@ -175,8 +182,16 @@ export default function GameScreen({ state, actions }) {
         ))}
       </div>
 
+      {mustDraw && (
+        <div className="draw-hint">Oynayacak kartın yok — desteden çek 👈</div>
+      )}
+
       <div className="controls">
-        <button className="btn" disabled={!myTurn} onClick={() => actions.drawCard()}>
+        <button
+          className={`btn ${mustDraw ? 'draw-cta' : ''}`}
+          disabled={!myTurn}
+          onClick={() => actions.drawCard()}
+        >
           Kart Çek
         </button>
         <button className="btn" disabled={!myTurn} onClick={() => actions.passTurn()}>
