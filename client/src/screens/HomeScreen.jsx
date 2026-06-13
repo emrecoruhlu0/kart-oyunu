@@ -10,10 +10,17 @@ const initialAvatar = (() => {
   } catch { return DEFAULT_AVATAR; }
 })();
 
+const initialJoinCode = (() => {
+  try {
+    const code = new URLSearchParams(window.location.search).get('join');
+    return code ? code.toUpperCase().slice(0, 4) : '';
+  } catch { return ''; }
+})();
+
 export default function HomeScreen({ actions }) {
   const [nickname, setNickname] = useState('');
-  const [code, setCode] = useState('');
-  const [mode, setMode] = useState('menu'); // 'menu' | 'join'
+  const [code, setCode] = useState(initialJoinCode);
+  const [mode, setMode] = useState(initialJoinCode ? 'join' : 'menu'); // 'menu' | 'join'
   const [avatar, setAvatar] = useState(initialAvatar);
 
   const name = nickname.trim() || 'Oyuncu';

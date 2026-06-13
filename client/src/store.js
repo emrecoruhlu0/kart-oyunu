@@ -105,6 +105,11 @@ export function useGameStore() {
 
   // --- aksiyonlar ---
   const actions = {
+    toast(text) {
+      const id = ++toastSeq;
+      dispatch({ type: 'toast', toast: { id, text } });
+      setTimeout(() => dispatch({ type: 'untoast', id }), 3000);
+    },
     createRoom(nickname, avatar) {
       socket.emit('room:create', { nickname, avatar }, (res) => {
         if (res?.ok) {

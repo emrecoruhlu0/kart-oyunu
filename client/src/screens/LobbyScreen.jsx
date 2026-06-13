@@ -49,10 +49,26 @@ export default function LobbyScreen({ state, actions }) {
     <div className="screen lobby">
       <h2>Lobi</h2>
 
-      <div className="room-code" onClick={() => navigator.clipboard?.writeText(room.code)}>
+      <div
+        className="room-code"
+        onClick={() => {
+          navigator.clipboard?.writeText(room.code);
+          actions.toast('Oda kodu kopyalandı!');
+        }}
+      >
         <span className="label">Oda Kodu</span>
         <span className="code">{room.code}</span>
         <span className="hint">kopyalamak için tıkla</span>
+      </div>
+
+      <div className="invite-qr">
+        <img
+          src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`${window.location.origin}?join=${room.code}`)}`}
+          alt="Davet QR kodu"
+          width={160}
+          height={160}
+        />
+        <span className="hint">Davet için QR kodu okut</span>
       </div>
 
       <PlayerList players={room.players} ownerId={room.ownerId} meId={playerId} />

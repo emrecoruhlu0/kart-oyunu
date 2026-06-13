@@ -39,7 +39,8 @@ export default function Card({ card, onClick, disabled, faceDown, small, classNa
       onClick={onClick}
       disabled={disabled}
     >
-      <span className="card-label">{label}</span>
+      <span className="card-label corner top-left">{label}</span>
+      <span className="card-label center">{label}</span>
     </button>
   );
 }

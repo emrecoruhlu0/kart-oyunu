@@ -75,6 +75,12 @@ input {
 .room-code .label { display: block; font-size: 12px; color: #9aa6bd; }
 .room-code .code { font-size: 42px; font-weight: 800; letter-spacing: 8px; }
 .room-code .hint { display: block; font-size: 11px; }
+.invite-qr {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  background: var(--panel); border-radius: 14px; padding: 12px; text-align: center;
+}
+.invite-qr img { border-radius: 8px; background: #fff; padding: 6px; }
+.invite-qr .hint { font-size: 11px; color: #9aa6bd; }
 .mode-select { display: flex; gap: 10px; }
 .waiting { color: #9aa6bd; }
 
@@ -165,8 +171,8 @@ input {
   transform: rotate(calc(var(--off) * 3.2deg)) translateY(calc(var(--abs) * var(--abs) * 1.1px));
   transform-origin: bottom center;
   transition: transform .14s ease, margin .14s ease;
-  /* ortadaki kartlar üstte görünsün (kenarlar arkada) */
-  z-index: calc(100 - var(--abs));
+  /* sağdaki kart üstte görünsün ki sol-üst köşedeki sayı soldaki komşu tarafından kapanmasın */
+  z-index: calc(100 + var(--off));
 }
 /* hover/odak: o kart dönmeden, büyüyerek öne fırlasın ve komşularını itmesin */
 @media (hover: hover) {
@@ -195,6 +201,13 @@ input {
 }
 .card.small { width: calc(var(--card-w) * 0.7); height: calc(var(--card-h) * 0.7); font-size: calc(var(--card-w) * 0.3); }
 .card .card-label { text-shadow: 0 1px 2px #0008; }
+/* Numara/sembol köşelerde: yelpazede üst üste binen kartlar birbirini kapatmasın. */
+.card .card-label.center { display: none; }
+.card .card-label.corner {
+  position: absolute; font-size: 0.4em; line-height: 1; font-weight: 900;
+}
+.card .card-label.corner.top-left { top: 6%; left: 10%; }
+.card.small .card-label.corner { font-size: 0.38em; }
 .card.red { background: var(--red); }
 .card.green { background: var(--green); }
 .card.blue { background: var(--blue); }
@@ -235,7 +248,7 @@ input {
   .card.playable:hover { transform: translateY(-8px); transition: transform .1s; }
 }
 .card.playable:active { transform: translateY(-6px); transition: transform .08s; }
-.card.disabled { opacity: .8; }
+.card.disabled { filter: grayscale(.4) brightness(.8); }
 
 /* Kart atma animasyonu */
 @keyframes cardFlyIn {
